@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>식재료 고르기 도우미</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 레이아웃: 처음에는 가운데에 캐릭터, 제목, 검색창, 자주 찾는 식재료만. 검색하면 위로 올라가고 결과가 아래에 나온다. */
+:root{
+  --bg:#eef9f0; --dot:#d4ecd9; --surface:#ffffff; --ink:#23402c; --muted:#5b7862; --line:#cde5d2;
+  --accent:#3cae68; --accent-d:#237d4a; --accent-ink:#ffffff; --accent-soft:#dcf3e2; --sun:#ffdc5e;
+  --good:#238f55; --good-bg:#e3f7e9; --good-line:#b6e3c4; --fig-g:#e8f8ed;
+  --bad:#d94f43; --bad-bg:#fdebe8; --bad-line:#f6c8c1; --fig-b:#fdeeea;
+  --warn-bg:#fff3cf; --warn:#9a6a00;
+  --display:'Jua','Noto Sans KR','Malgun Gothic','Apple SD Gothic Neo',sans-serif;
+  --body:'Noto Sans KR','Malgun Gothic','Apple SD Gothic Neo',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#101c14; --dot:#18291d; --surface:#18281d; --ink:#e7f3e9; --muted:#9db8a4; --line:#2c4533;
+    --accent:#5ec286; --accent-d:#7fd6a2; --accent-ink:#0c1a11; --accent-soft:#1d3b29; --sun:#e8c445;
+    --good:#74d69f; --good-bg:#16331f; --good-line:#2c5a3c; --fig-g:#1a3a27;
+    --bad:#ff9082; --bad-bg:#3b1e1b; --bad-line:#68332d; --fig-b:#3a2220;
+    --warn-bg:#3a2f12; --warn:#f0c46a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#101c14; --dot:#18291d; --surface:#18281d; --ink:#e7f3e9; --muted:#9db8a4; --line:#2c4533;
+  --accent:#5ec286; --accent-d:#7fd6a2; --accent-ink:#0c1a11; --accent-soft:#1d3b29; --sun:#e8c445;
+  --good:#74d69f; --good-bg:#16331f; --good-line:#2c5a3c; --fig-g:#1a3a27;
+  --bad:#ff9082; --bad-bg:#3b1e1b; --bad-line:#68332d; --fig-b:#3a2220;
+  --warn-bg:#3a2f12; --warn:#f0c46a; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:radial-gradient(var(--dot) 1.6px,transparent 1.7px) 0 0/24px 24px var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6;word-break:keep-all;overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 16px 56px}
+.wrap.home{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding-bottom:10vh}
+.wrap.home #result,.wrap.home footer{display:none}
+.wrap:not(.home) .mascot-hero{display:none}
+
+header{display:flex;flex-direction:column;gap:6px}
+.home header{align-items:center;text-align:center}
+.mascot-hero{margin-bottom:2px}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(34px,7vw,52px);line-height:1.2;margin:0;color:var(--accent-d);text-wrap:balance}
+h1 span{background:linear-gradient(transparent 60%,var(--sun) 60%);padding:0 6px}
+.wrap:not(.home) h1{font-size:clamp(26px,5vw,32px)}
+.wrap:not(.home) header{padding-right:96px}
+
+.homebtn{position:fixed;top:14px;right:14px;z-index:30;display:flex;align-items:center;gap:6px;font-family:var(--display);font-size:18px;line-height:1;padding:10px 18px 10px 14px;border-radius:999px;border:3px solid var(--good-line);background:var(--surface);color:var(--accent-d);cursor:pointer;box-shadow:0 4px 0 var(--good-line)}
+.homebtn[hidden]{display:none}
+.homebtn:hover{transform:translateY(1px);box-shadow:0 3px 0 var(--good-line)}
+.homebtn svg{display:block}
+
+.search{position:relative;margin:22px 0 10px;width:100%}
+.searchrow{display:flex;gap:10px;align-items:stretch}
+.searchrow input{flex:1;min-width:0;height:60px;font:inherit;font-size:18px;padding:0 24px;border:3px solid var(--good-line);border-radius:999px;background:var(--surface);color:var(--ink);box-shadow:0 5px 0 var(--good-line)}
+.searchrow input::placeholder{color:var(--muted);opacity:.8}
+.searchrow input:focus{outline:none;border-color:var(--accent)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;font-family:var(--display);font-size:20px;line-height:1;height:60px;padding:0 26px;border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);cursor:pointer;box-shadow:0 5px 0 var(--accent-d)}
+.btn:hover{filter:brightness(1.05)}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--accent-d)}
+.btn:focus-visible,.chip:focus-visible,.homebtn:focus-visible{outline:3px solid var(--accent-d);outline-offset:3px}
+.sug{list-style:none;margin:10px 0 0;padding:8px;position:absolute;left:0;right:0;z-index:5;background:var(--surface);border:3px solid var(--good-line);border-radius:22px;box-shadow:0 12px 30px rgba(0,0,0,.12)}
+.sug[hidden]{display:none}
+.sug li{padding:10px 14px;border-radius:14px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sug li[aria-selected="true"],.sug li:hover{background:var(--accent-soft)}
+.sug small{color:var(--muted);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 0;align-items:center}
+.home .chips{justify-content:center}
+.chiplabel{font-size:14px;color:var(--muted);margin-right:4px}
+.chip{font-family:var(--display);font-size:17px;line-height:1;padding:9px 16px;border-radius:999px;border:2px solid var(--good-line);background:var(--surface);color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--good-line)}
+.chip:hover{border-color:var(--accent);transform:translateY(-1px)}
+
+#result{margin-top:22px}
+.titlebar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
+.tt{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.titlebar h2{font-family:var(--display);font-weight:400;font-size:clamp(32px,6vw,44px);line-height:1.15;margin:0}
+.pill{font-family:var(--display);font-size:15px;line-height:1;padding:7px 14px;border-radius:999px;background:var(--sun);color:#4a3a00}
+.say{display:flex;align-items:center;gap:8px}
+.bubble{position:relative;margin:0;padding:10px 16px;background:var(--surface);border:3px solid var(--good-line);border-radius:20px;font-size:14.5px;line-height:1.45;color:var(--ink)}
+.bubble::before{content:"";position:absolute;left:-11px;top:50%;width:14px;height:14px;background:var(--surface);border-left:3px solid var(--good-line);border-bottom:3px solid var(--good-line);transform:translateY(-50%) rotate(45deg)}
+.note{display:flex;gap:10px;align-items:flex-start;background:var(--warn-bg);color:var(--ink);padding:12px 16px;border-radius:18px;margin:0 0 16px;font-size:15px;line-height:1.55}
+.note svg{flex:0 0 22px;margin-top:2px}
+
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:720px){.cols{grid-template-columns:1fr}.say{display:none}}
+.col{background:var(--surface);border:3px solid var(--line);border-radius:28px;overflow:hidden;min-width:0;display:flex;flex-direction:column}
+.col.good{border-color:var(--good-line)} .col.bad{border-color:var(--bad-line)}
+.colhead{display:flex;align-items:center;gap:10px;padding:14px 18px}
+.good .colhead{background:var(--good-bg);color:var(--good)} .bad .colhead{background:var(--bad-bg);color:var(--bad)}
+.colhead h3{margin:0;font-family:var(--display);font-weight:400;font-size:24px;line-height:1}
+.colhead svg{display:block;flex:0 0 34px}
+.inner{padding:16px 18px 18px;display:flex;flex-direction:column;gap:12px}
+figure{margin:0;border-radius:20px;overflow:hidden}
+.good figure{background:var(--fig-g)} .bad figure{background:var(--fig-b)}
+figure svg{display:block;width:100%;height:auto;max-height:270px}
+figcaption{margin-top:8px;text-align:center;font-size:14.5px;color:var(--muted)}
+.tips{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tip{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start;padding:11px 14px;border-radius:16px;font-size:15.5px;line-height:24px}
+.good .tip{background:var(--good-bg)} .bad .tip{background:var(--bad-bg)}
+.tip .ic{display:grid;place-items:center;height:24px}
+.good .ic{color:var(--good)} .bad .ic{color:var(--bad)}
+.ic svg{display:block}
+
+section.block{margin-top:30px}
+section.block>h3{font-family:var(--display);font-weight:400;font-size:26px;line-height:1.2;margin:0 0 4px;color:var(--accent-d)}
+section.block>p.sub{margin:0 0 14px;color:var(--muted);font-size:15px}
+.marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.mark{display:grid;grid-template-columns:68px 1fr;gap:14px;align-items:start;background:var(--surface);border:3px solid var(--line);border-radius:24px;padding:16px;min-width:0}
+.seal{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;text-align:center;font-family:var(--display);font-size:15px;line-height:1.15;color:#fff;box-shadow:inset 0 0 0 3px rgba(255,255,255,.85),inset 0 0 0 5px rgba(0,0,0,.15);padding:6px;white-space:pre-line}
+.mark h4{margin:0 0 4px;font-family:var(--display);font-weight:400;font-size:18px;line-height:1.3}
+.mark p{margin:0 0 8px;font-size:14.5px;color:var(--muted);line-height:1.6}
+.mark .look{font-size:14px;background:var(--accent-soft);border-radius:12px;padding:8px 12px;line-height:1.55}
+.mark .look b{color:var(--accent-d)}
+.compare{font-size:14.5px;background:var(--accent-soft);padding:12px 16px;border-radius:16px;margin:14px 0 0}
+.safe{list-style:none;margin:0;padding:6px 18px;background:var(--surface);border:3px solid var(--line);border-radius:24px}
+.safe li{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start;padding:10px 0;line-height:24px;font-size:15.5px}
+.safe li+li{border-top:2px dotted var(--line)}
+.safe .ic{height:24px;display:grid;place-items:center;color:var(--accent)}
+.decoder{background:var(--surface);border:3px solid var(--line);border-radius:24px;padding:16px 18px}
+.decoder label{font-size:14px;color:var(--muted);display:block;margin-bottom:6px}
+.decoder input{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:22px;letter-spacing:.08em;height:50px;padding:0 16px;border:3px solid var(--good-line);border-radius:999px;background:var(--bg);color:var(--ink);width:100%;max-width:320px}
+.decoder input:focus{outline:none;border-color:var(--accent)}
+.parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:14px}
+.part{border-radius:16px;padding:10px 14px;background:var(--accent-soft);font-size:14px;line-height:1.5}
+.part b{display:block;font-size:12.5px;color:var(--muted);font-weight:500}
+.part span{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:20px;font-weight:700}
+.err{color:var(--bad);font-size:14px;margin-top:10px}
+.empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 20px;border:3px dashed var(--good-line);border-radius:28px;background:var(--surface);color:var(--muted);text-align:center}
+.empty strong{color:var(--ink)}
+.found{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;justify-content:center}
+footer{margin-top:36px;padding-top:14px;border-top:2px dotted var(--line);font-size:13.5px;color:var(--muted);text-align:center}
+@media (prefers-reduced-motion:no-preference){.col,.mark{animation:rise .3s ease-out}@keyframes rise{from{opacity:.3;transform:translateY(8px)}to{opacity:1;transform:none}}.mascot-hero svg{animation:bob 2.6s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-6px)}}}
+</style>
+</head>
+<body>
+<button class="homebtn" id="homeBtn" type="button" hidden aria-label="처음 화면으로 돌아가기">
+  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5L12 4l9 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10.5V20h12v-9.5" fill="currentColor" opacity=".18"/><path d="M6 10.5V20h12v-9.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 20v-5h4v5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
+  <span>홈</span>
+</button>
+<div class="wrap home" id="wrap">
+  <header>
+    <div class="mascot-hero" id="mascotHero"></div>
+    <h1><span>식재료 고르기 도우미</span></h1>
+  </header>
+
+  <div class="search">
+    <form class="searchrow" id="form" role="search" autocomplete="off">
+      <input id="q" type="search" placeholder="예) 가리비, 고등어, 달걀, 사과" aria-label="식재료 이름 검색" aria-autocomplete="list" aria-controls="sug" aria-expanded="false" enterkeyhint="search">
+      <button class="btn" type="submit"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span>검색</span></button>
+    </form>
+    <ul class="sug" id="sug" role="listbox" hidden></ul>
+  </div>
+
+  <div class="chips" id="quick" aria-label="자주 찾는 식재료"></div>
+
+  <main id="result" aria-live="polite"></main>
+
+  <footer>그림은 이해를 돕기 위한 예시 그림이에요. 실제 인증 마크의 모양과 식재료의 모습은 포장지나 실물에서 꼭 확인해 보세요.</footer>
+</div>
+
+<script>
+/* ---------- 귀여운 그림 (좋은 예 / 피해야 할 예) ---------- */
+const DEF=`<defs><filter id="sick" filterUnits="userSpaceOnUse" x="0" y="0" width="200" height="150"><feColorMatrix type="matrix" values=".5 .35 .1 0 0 .12 .7 .1 0 .03 .1 .3 .4 0 0 0 0 0 1 0"/></filter></defs>`;
+const spark=(x,y,s)=>`<path d="M${x} ${y-s}Q${x} ${y} ${x+s} ${y}Q${x} ${y} ${x} ${y+s}Q${x} ${y} ${x-s} ${y}Q${x} ${y} ${x} ${y-s}Z" fill="#ffd54a"/>`;
+const GOODFX=spark(26,32,9)+spark(174,28,7)+spark(170,112,6)+spark(30,112,5);
+const BADFX=[148,162,176].map((x,i)=>`<path d="M${x} ${52-i*5}q-6 -6 0 -12t0 -12" stroke="#8fae3c" stroke-width="2.6" fill="none" stroke-linecap="round"/>`).join('')
+ +`<g fill="#3b3b3b"><ellipse cx="28" cy="36" rx="3.6" ry="2.6"/><ellipse cx="24" cy="32" rx="3" ry="2" fill="#bbb" opacity=".8"/><ellipse cx="172" cy="112" rx="3.6" ry="2.6"/><ellipse cx="168" cy="108" rx="3" ry="2" fill="#bbb" opacity=".8"/></g>`;
+const A=(shape,fc,b)=>`<svg viewBox="0 0 200 150" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${DEF}<ellipse cx="100" cy="138" rx="50" ry="6" fill="#000" opacity=".08"/><g${b?' filter="url(#sick)"':''}>${shape}</g>${fc}${b?BADFX:GOODFX}</svg>`;
+const face=(x,y,b,s=1)=>{
+  const k=n=>+(n*s).toFixed(2);
+  if(b) return `<g stroke="#5a3a3a" stroke-width="${k(1.9)}" stroke-linecap="round" fill="none"><path d="M${x-k(10)} ${y-k(4)}l${k(6)} ${k(6)}m0 ${-k(6)}l${-k(6)} ${k(6)}"/><path d="M${x+k(4)} ${y-k(4)}l${k(6)} ${k(6)}m0 ${-k(6)}l${-k(6)} ${k(6)}"/><path d="M${x-k(5)} ${y+k(10)}q${k(5)} ${-k(6)} ${k(10)} 0"/></g><path d="M${x+k(15)} ${y-k(9)}q${k(4)} ${k(6)} 0 ${k(9)}q${-k(4)} ${-k(3)} 0 ${-k(9)}z" fill="#7ec8f0"/>`;
+  return `<g fill="#3a2a2a"><ellipse cx="${x-k(7)}" cy="${y}" rx="${k(2.8)}" ry="${k(3.4)}"/><ellipse cx="${x+k(7)}" cy="${y}" rx="${k(2.8)}" ry="${k(3.4)}"/></g><g fill="#fff"><circle cx="${x-k(8)}" cy="${y-k(1.3)}" r="${k(1.1)}"/><circle cx="${x+k(6)}" cy="${y-k(1.3)}" r="${k(1.1)}"/></g><path d="M${x-k(4)} ${y+k(4)}q${k(4)} ${k(4.5)} ${k(8)} 0" stroke="#3a2a2a" stroke-width="${k(1.9)}" fill="none" stroke-linecap="round"/><circle cx="${x-k(14)}" cy="${y+k(4)}" r="${k(3.2)}" fill="#ff8fa3" opacity=".6"/><circle cx="${x+k(14)}" cy="${y+k(4)}" r="${k(3.2)}" fill="#ff8fa3" opacity=".6"/>`;
+};
+const shine=(x,y,rx,ry,rot=20)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff" opacity=".4" transform="rotate(${rot} ${x} ${y})"/>`;
+const spots=(b,pts,col='#5e3d28')=>b?pts.map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${col}" opacity=".78"/>`).join(''):'';
+const mold=(x,y)=>`<g fill="#e4f2d4" stroke="#86ab62" stroke-width="1.2"><circle cx="${x}" cy="${y}" r="6"/><circle cx="${x+7}" cy="${y+4}" r="4"/><circle cx="${x-5}" cy="${y+6}" r="3.5"/></g>`;
+const ART={};
+
+/* ----- 생선 ----- */
+const fish=(o={})=>b=>{
+  const c=o.c||'#6f9fc0', bl=o.bl||'#dcecf6', rx=o.rx||56, ry=o.ry||30, cx=100, cy=76;
+  const ex=cx-rx+17, ey=cy-ry*.25;
+  let s=`<path d="M${cx+rx-8} ${cy} L${cx+rx+28} ${cy-ry*.8} Q${cx+rx+16} ${cy} ${cx+rx+28} ${cy+ry*.8}Z" fill="${c}"/>`
+   +`<path d="M${cx-14} ${cy-ry+4} Q${cx+8} ${cy-ry-18} ${cx+36} ${cy-ry+5}Z" fill="${c}"/>`
+   +`<path d="M${cx+4} ${cy+ry-4} Q${cx+12} ${cy+ry+12} ${cx+26} ${cy+ry-3}Z" fill="${c}"/>`
+   +`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${c}"/>`
+   +`<path d="M${cx-rx+12} ${cy+5} Q${cx} ${cy+ry+3} ${cx+rx-8} ${cy+4} Q${cx} ${cy+ry*.45} ${cx-rx+12} ${cy+5}Z" fill="${bl}"/>`;
+  if(o.st) for(let i=0;i<5;i++) s+=`<path d="M${cx-4+i*13} ${cy-ry+4} q7 9 0 18" stroke="#2c4f66" stroke-width="3.2" fill="none" stroke-linecap="round"/>`;
+  if(o.sp) for(let i=0;i<5;i++) s+=`<circle cx="${cx+i*10-6}" cy="${cy-6+(i%2)*10}" r="2.6" fill="#5b6e7c"/>`;
+  s+=b?`<circle cx="${cx+14}" cy="${cy-8}" r="5" fill="#6b6a5c" opacity=".5"/><circle cx="${cx+38}" cy="${cy+3}" r="4" fill="#6b6a5c" opacity=".5"/>`
+      :`<path d="M${cx+10} ${cy-8} q8 6 0 12M${cx+28} ${cy-6} q8 6 0 12M${cx+46} ${cy-3} q7 5 0 10" stroke="#fff" stroke-width="2" opacity=".75" fill="none" stroke-linecap="round"/>`;
+  s+=`<path d="M${cx-rx+30} ${cy-ry*.6} q-9 ${ry*.6} 0 ${ry*1.2}" stroke="${b?'#6e4b3b':'#e0483f'}" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+  s+=b?`<circle cx="${ex}" cy="${ey}" r="8.5" fill="#d9d6c6" stroke="#8a8777" stroke-width="2"/><circle cx="${ex+1}" cy="${ey+1}" r="3" fill="#8d8a7a"/><path d="M${ex-9} ${ey-10}l13 4" stroke="#6b6a5c" stroke-width="2.4" stroke-linecap="round"/><path d="M${ex-7} ${ey+17}q6 -6 12 0" stroke="#5a3a3a" stroke-width="2" fill="none" stroke-linecap="round"/>`
+      :`<circle cx="${ex}" cy="${ey}" r="10.5" fill="#fff" stroke="#35505f" stroke-width="2"/><circle cx="${ex}" cy="${ey}" r="6.4" fill="#222"/><circle cx="${ex-2.2}" cy="${ey-2.4}" r="2.2" fill="#fff"/><path d="M${ex-7} ${ey+15}q6 6 12 0" stroke="#3a2a2a" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="${ex+11}" cy="${ey+13}" r="4" fill="#ff8fa3" opacity=".6"/>`;
+  return A(s,'',b);
+};
+ART['생선']=fish();
+ART['고등어']=fish({c:'#4f8fb0',bl:'#e8f0f2',st:1});
+ART['갈치']=fish({c:'#c9d6e0',bl:'#f1f6fa',rx:66,ry:13});
+ART['조기']=fish({c:'#e3c065',bl:'#fbf0c8',rx:52,ry:28});
+ART['삼치']=fish({c:'#7f98ad',bl:'#e1eaf0',rx:62,ry:22,sp:1});
+ART['꽁치']=fish({c:'#4a6f8c',bl:'#dfe9ef',rx:66,ry:15});
+ART['연어']=fish({c:'#ef9a86',bl:'#ffe2d8',rx:58,ry:28});
+ART['명태']=fish({c:'#b9ad8e',bl:'#efe9d6',rx:58,ry:24});
+ART['동태']=ART['명태'];
+ART['우럭']=fish({c:'#6b5d52',bl:'#cdbfae',rx:52,ry:32});
+ART['참돔']=fish({c:'#ee6f70',bl:'#ffd9d6',rx:54,ry:32});
+ART['광어']=b=>{
+  const c=b?'#9a9a86':'#bd9d73';
+  let s=`<path d="M158 78 L192 60 L192 96Z" fill="${c}"/><ellipse cx="98" cy="80" rx="68" ry="46" fill="${c}"/><ellipse cx="98" cy="80" rx="60" ry="38" fill="none" stroke="#fff" stroke-width="2" opacity=".35" stroke-dasharray="4 5"/>`
+   +`<circle cx="104" cy="90" r="4" fill="#8f7352" opacity=".6"/><circle cx="128" cy="74" r="5" fill="#8f7352" opacity=".6"/><circle cx="116" cy="106" r="4" fill="#8f7352" opacity=".6"/>`;
+  const eye=(x,y)=>b?`<circle cx="${x}" cy="${y}" r="7.5" fill="#d9d6c6" stroke="#8a8777" stroke-width="2"/><circle cx="${x+1}" cy="${y+1}" r="2.8" fill="#8d8a7a"/>`:`<circle cx="${x}" cy="${y}" r="9" fill="#fff" stroke="#35505f" stroke-width="2"/><circle cx="${x}" cy="${y}" r="5.4" fill="#222"/><circle cx="${x-2}" cy="${y-2}" r="1.9" fill="#fff"/>`;
+  s+=eye(58,64)+eye(78,58);
+  s+=b?`<path d="M44 92q6 -6 12 0" stroke="#5a3a3a" stroke-width="2" fill="none" stroke-linecap="round"/>`:`<path d="M44 88q6 6 12 0" stroke="#3a2a2a" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="66" cy="88" r="4" fill="#ff8fa3" opacity=".6"/>`;
+  return A(s,'',b);
+};
+ART['넙치']=ART['광어'];
+
+/* ----- 조개류 ----- */
+const biv=o=>b=>{
+  const [x1,y1,x2,y2]=o.seam, dx=x2-x1, dy=y2-y1, l=Math.hypot(dx,dy), mx=(x1+x2)/2, my=(y1+y2)/2;
+  const k=b?13:0, nx=-dy/l*k, ny=dx/l*k, ang=Math.atan2(dy,dx)*180/Math.PI;
+  let s=o.shape(b);
+  s+=b?`<path d="M${x1} ${y1}Q${mx+nx} ${my+ny} ${x2} ${y2}Q${mx-nx} ${my-ny} ${x1} ${y1}Z" fill="#3a2f2a"/><ellipse cx="${mx}" cy="${my}" rx="${l/2-9}" ry="6.5" fill="${o.fl||'#f3c9b0'}" transform="rotate(${ang} ${mx} ${my})"/>`
+      :`<path d="M${x1} ${y1}Q${mx} ${my} ${x2} ${y2}" stroke="${o.c2}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+  return A(s,face(o.f[0],o.f[1],b,1.05),b);
+};
+const rings=(c2,cy,rx,ry)=>[1,.78,.56].map(m=>`<ellipse cx="100" cy="${cy}" rx="${rx*m}" ry="${ry*m}" fill="none" stroke="${c2}" stroke-width="1.8" opacity=".55"/>`).join('');
+const clam=(c,c2)=>biv({c2,seam:[46,92,154,92],f:[100,66],shape:()=>`<ellipse cx="100" cy="82" rx="56" ry="44" fill="${c}"/>${rings(c2,82,50,38)}<ellipse cx="100" cy="40" rx="8" ry="5" fill="${c2}"/>`});
+ART['조개']=clam('#ecd5ae','#c9aa7a');
+ART['바지락']=biv({c2:'#7e684a',seam:[46,92,154,92],f:[100,66],shape:()=>`<ellipse cx="100" cy="82" rx="56" ry="44" fill="#d6c3a0"/>${rings('#8d7656',82,50,38)}<path d="M64 60l10 24M84 48l6 34M116 48l-6 34M136 60l-10 24" stroke="#8d7656" stroke-width="2" opacity=".5"/>`});
+ART['백합']=clam('#f3e9d8','#c8b79a'); ART['대합']=clam('#e6d3b0','#b39a70');
+ART['키조개']=biv({c2:'#4e3b2f',fl:'#f6d9c4',seam:[78,98,122,98],f:[100,66],shape:()=>`<path d="M100 134 L46 54 Q100 18 154 54Z" fill="#7c6252"/><path d="M100 130L66 60M100 130L84 46M100 130L116 46M100 130L134 60" stroke="#5b463a" stroke-width="2" opacity=".6"/>`});
+ART['홍합']=biv({c2:'#1b2340',fl:'#f2a24e',seam:[56,104,138,56],f:[112,92],shape:()=>`<path d="M46 112 C34 74 66 40 118 38 C150 40 158 74 130 100 C110 116 70 118 46 112Z" fill="#33406b"/><path d="M60 98C70 70 90 54 116 48" stroke="#8aa0d6" stroke-width="3" fill="none" opacity=".5" stroke-linecap="round"/><path d="M48 112l-10 8M54 114l-8 12" stroke="#5a4a3a" stroke-width="3" stroke-linecap="round"/>`});
+ART['꼬막']=biv({c2:'#5d5d58',seam:[50,92,150,92],f:[100,66],shape:()=>{let r='';for(let i=-4;i<=4;i++){const x=i*11,y=82+42*Math.sqrt(1-Math.pow(x/52,2));r+=`<path d="M100 42Q${100+x*.6} 70 ${100+x} ${y}" stroke="#6f6f69" stroke-width="2" fill="none"/>`;}return `<ellipse cx="100" cy="82" rx="52" ry="42" fill="#9a9a94"/>${r}`;}});
+ART['굴']=biv({c2:'#7c7767',seam:[52,92,150,88],f:[100,66],fl:'#efe6d0',shape:()=>`<path d="M44 90 C34 56 70 36 108 40 C150 42 168 70 152 98 C140 120 70 124 44 90Z" fill="#c4bfae"/><path d="M60 80C70 58 100 50 130 58M64 100C90 112 124 108 142 92" stroke="#9b9686" stroke-width="2.4" fill="none" opacity=".7" stroke-linecap="round"/>`});
+ART['가리비']=b=>{
+  const f=b?'#c9a68c':'#f0b58f', r=b?'#a98468':'#cf8f60';
+  const sh=t=>`<g ${t||''}><path d="M100 124 L48 70 A76 76 0 0 1 152 70 Z" fill="${f}"/>${(()=>{let q='';for(let i=0;i<=8;i++){const a=(-52+104*i/8)*Math.PI/180;q+=`<line x1="100" y1="124" x2="${(100+74*Math.sin(a)).toFixed(1)}" y2="${(124-74*Math.cos(a)).toFixed(1)}" stroke="${r}" stroke-width="2"/>`;}return q;})()}</g>`;
+  const hinge=`<rect x="84" y="118" width="32" height="11" rx="5" fill="${r}"/>`;
+  if(!b) return A(sh()+hinge,face(100,88,false,1.15),false);
+  return A(sh()+`<ellipse cx="100" cy="96" rx="40" ry="19" fill="#e9dcc1"/>`+sh('transform="rotate(-34 100 124)"')+hinge,face(110,102,true,.95),true);
+};
+/* ----- 전복, 소라 ----- */
+ART['전복']=b=>{
+  const c=b?'#9d958a':'#c8a67c';
+  let s=`<ellipse cx="100" cy="106" rx="68" ry="${b?10:15}" fill="${b?'#b9a78b':'#ecd0a8'}"/><path d="M40 96 C34 54 70 34 112 38 C152 42 166 76 158 98 C130 110 70 114 40 96Z" fill="${c}"/><path d="M60 92C60 66 84 52 112 54M76 96C78 78 96 68 116 68" stroke="${b?'#7d756a':'#a07f58'}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>`;
+  for(let i=0;i<5;i++) s+=`<circle cx="${130+i*7}" cy="${52+i*10}" r="${3.2}" fill="${b?'#d6d0c4':'#fff7e6'}" stroke="#8d6f4a" stroke-width="1.4"/>`;
+  s+=shine(70,64,8,14,-30);
+  return A(s,face(98,80,b,1.05),b);
+};
+const spiral=(c,c2)=>b=>{
+  const cc=b?'#a1a79b':c;
+  const s=`<path d="M100 22 C134 36 152 78 150 112 C122 126 78 126 50 112 C48 78 66 36 100 22Z" fill="${cc}"/><path d="M62 104C80 84 120 84 138 104M70 80C86 66 114 66 130 80M80 56C92 48 108 48 120 56" stroke="${c2}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/><path d="M52 110l-8 -8M148 110l8 -8M60 84l-9 -4M140 84l9 -4" stroke="${c2}" stroke-width="3.4" stroke-linecap="round"/>`+shine(76,60,6,14,-25);
+  return A(s,face(100,92,b,1.05),b);
+};
+ART['소라']=spiral('#dcbb8c','#a8844e'); ART['고둥']=ART['소라']; ART['골뱅이']=spiral('#a9b9aa','#6f8271');
+
+/* ----- 새우, 게 ----- */
+const shrimp=(c,c2)=>b=>{
+  const body=b?'#9b8d84':c, st=`stroke="${body}" stroke-width="24" stroke-linecap="round" fill="none"`;
+  let s=`<path d="M62 100 C60 50 130 40 150 80 C158 98 142 112 124 108" ${st}/>`
+   +[0,1,2,3,4].map(i=>{const t=.15+i*.17,x=(1-t)**3*62+3*(1-t)**2*t*60+3*(1-t)*t*t*130+t**3*150,y=(1-t)**3*100+3*(1-t)**2*t*50+3*(1-t)*t*t*40+t**3*80;return `<path d="M${x.toFixed(1)-9} ${(y+11).toFixed(1)}q9 -22 18 -22" stroke="${c2}" stroke-width="2.4" fill="none" opacity=".55"/>`;}).join('')
+   +`<g fill="${body}"><ellipse cx="116" cy="118" rx="14" ry="6" transform="rotate(-20 116 118)"/><ellipse cx="128" cy="106" rx="14" ry="6" transform="rotate(30 128 106)"/><ellipse cx="138" cy="116" rx="12" ry="5" transform="rotate(10 138 116)"/></g>`
+   +`<path d="M52 90C34 56 26 70 18 62M56 84C48 56 44 52 36 46" stroke="${c2}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`
+   +`<path d="M64 112l-4 16M80 118l-3 14M96 118l-1 14" stroke="${c2}" stroke-width="3" stroke-linecap="round"/>`;
+  if(b) s=s.replace(/<path d="M62 100/,'<path d="M70 98')+`<ellipse cx="50" cy="104" rx="15" ry="13" fill="#4a3a35"/><circle cx="100" cy="52" r="4" fill="#2b2320"/><circle cx="126" cy="62" r="3.4" fill="#2b2320"/>`;
+  s+=`<circle cx="54" cy="94" r="4" fill="#222"/><circle cx="53" cy="93" r="1.3" fill="#fff"/>`;
+  return A(s,face(100,58,b,.82),b);
+};
+ART['새우']=shrimp('#f3a68f','#cf7f69'); ART['대하']=ART['새우']; ART['랍스터']=shrimp('#e45a44','#a93a2a');
+ART['꽃게']=ART['게']=b=>{
+  const c=b?'#a8715e':'#e4694f', st=`stroke="${c}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"`;
+  let s=`<path d="M62 78 L34 64 L22 84" ${st}/><path d="M64 90 L36 96 L26 116" ${st}/><path d="M72 100 L52 122 L50 136" ${st}/><path d="M138 78 L166 64 L178 84" ${st}/>${b?'':`<path d="M136 90 L164 96 L174 116" ${st}/>`}<path d="M128 100 L148 122 L150 136" ${st}/>`
+   +`<path d="M28 52a12 12 0 1 1 8 14l-6 -4z" fill="${c}"/><path d="M172 52a12 12 0 1 0 -8 14l6 -4z" fill="${c}"/>`
+   +`<ellipse cx="100" cy="88" rx="48" ry="32" fill="${c}"/>${shine(78,72,8,14,-30)}<circle cx="86" cy="56" r="5" fill="#fff" stroke="${c}" stroke-width="2"/><circle cx="114" cy="56" r="5" fill="#fff" stroke="${c}" stroke-width="2"/><circle cx="86" cy="56" r="2.4" fill="#222"/><circle cx="114" cy="56" r="2.4" fill="#222"/>`;
+  if(b) s+=`<circle cx="36" cy="96" r="4" fill="#3d2b26"/><circle cx="62" cy="78" r="4" fill="#3d2b26"/><circle cx="148" cy="122" r="4" fill="#3d2b26"/><path d="M158 126 L186 134" stroke="${c}" stroke-width="5" stroke-linecap="round"/><circle cx="188" cy="134" r="4" fill="#3d2b26"/>`;
+  return A(s,face(100,92,b,1.05),b);
+};
+/* ----- 오징어, 문어 ----- */
+ART['오징어']=ART['한치']=b=>{
+  const c=b?'#cdbf9a':'#f0cfdb', d=b?'#b3a47c':'#c46f8e';
+  const leg=(p)=>`<path d="${p}" stroke="${c}" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+  let s=`<path d="M100 10 C134 40 138 84 122 100 L78 100 C62 84 66 40 100 10Z" fill="${c}"/><path d="M100 10 L72 38 L100 32 L128 38Z" fill="${c}" stroke="${d}" stroke-width="1.5"/>`
+   +(b?`<path d="M80 52q20 6 40 0M78 70q22 6 44 0" stroke="${d}" fill="none" stroke-width="2"/>`:`<circle cx="84" cy="44" r="3" fill="${d}"/><circle cx="118" cy="50" r="3" fill="${d}"/><circle cx="82" cy="86" r="3" fill="${d}"/><circle cx="120" cy="88" r="3" fill="${d}"/>`)
+   +(b?leg('M84 100Q66 124 54 140')+leg('M94 100Q88 126 82 142')+leg('M106 100Q112 126 120 142')+leg('M116 100Q132 124 146 140'):leg('M84 100Q76 122 74 138')+leg('M94 100Q92 122 92 140')+leg('M106 100Q108 122 108 140')+leg('M116 100Q124 122 126 138'))
+   +(b?`<circle cx="86" cy="104" r="6.5" fill="#d3cfbf" stroke="#8a8777" stroke-width="2"/><circle cx="114" cy="104" r="6.5" fill="#d3cfbf" stroke="#8a8777" stroke-width="2"/>`:`<circle cx="86" cy="104" r="7.5" fill="#fff" stroke="#555" stroke-width="2"/><circle cx="86" cy="104" r="4" fill="#111"/><circle cx="114" cy="104" r="7.5" fill="#fff" stroke="#555" stroke-width="2"/><circle cx="114" cy="104" r="4" fill="#111"/>`);
+  return A(s,face(100,64,b,1),b);
+};
+const octo=(c,sz=40)=>b=>{
+  const cc=b?'#b3a79d':c;
+  let s='';
+  for(let i=0;i<6;i++){const x=52+i*19, up=i%2?4:-4; s+=`<path d="M${x} 90Q${x+up*(b?2:3)} 118 ${x+(i-2.5)*(b?3:6)} ${b?138:132}" stroke="${cc}" stroke-width="10" fill="none" stroke-linecap="round"/>`;}
+  s+=`<ellipse cx="100" cy="62" rx="${sz+4}" ry="${sz+2}" fill="${cc}"/><ellipse cx="100" cy="86" rx="${sz+10}" ry="18" fill="${cc}"/>${shine(76,40,7,12,-30)}`;
+  if(!b) s+=`<circle cx="62" cy="114" r="2.4" fill="#fff" opacity=".7"/><circle cx="108" cy="124" r="2.4" fill="#fff" opacity=".7"/>`;
+  return A(s,face(100,70,b,1.1),b);
+};
+ART['문어']=octo('#d27862',42); ART['낙지']=octo('#e3a6ad',36); ART['주꾸미']=octo('#d4a88f',32);
+
+/* ----- 고기 ----- */
+const slab=(g,bd,fat,fb)=>b=>{
+  const s=`<rect x="22" y="26" width="156" height="104" rx="16" fill="#fff" stroke="#d6e6d8" stroke-width="3"/>${b?'<ellipse cx="100" cy="120" rx="66" ry="7" fill="#b03a3a" opacity=".4"/>':''}<path d="M44 66 Q70 42 122 48 Q168 54 160 90 Q150 118 100 114 Q50 116 40 92Z" fill="${b?bd:g}"/><path d="M46 102 Q100 130 158 96" stroke="${b?fb:fat}" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M62 62q14 -6 28 -2M120 58q16 0 26 8" stroke="#fff" stroke-width="3" opacity=".35" fill="none" stroke-linecap="round"/>`;
+  return A(s,face(100,82,b,1),b);
+};
+ART['고기']=slab('#d9534e','#8a4244','#f7efe0','#e4c65a');
+ART['소고기']=ART['쇠고기']=ART['한우']=slab('#cf4b45','#7c3a3b','#f4ecdc','#e0cf8a');
+ART['돼지고기']=slab('#f1a09a','#d2b8b4','#fbf4e8','#e4c65a');
+ART['목살']=ART['돼지고기'];
+ART['다진고기']=b=>{
+  let s=`<rect x="22" y="26" width="156" height="104" rx="16" fill="#fff" stroke="#d6e6d8" stroke-width="3"/>${b?'<ellipse cx="100" cy="118" rx="62" ry="7" fill="#b03a3a" opacity=".35"/>':''}<path d="M42 108 Q44 56 100 52 Q156 56 158 108 Q100 124 42 108Z" fill="${b?'#8a6a64':'#d8575a'}"/>`;
+  for(let i=0;i<10;i++) s+=`<path d="M${52+i*10} ${74+(i%3)*10}q6 -5 12 0" stroke="${b?'#5c4440':'#a63a3d'}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+  return A(s,face(100,86,b,1),b);
+};
+ART['삼겹살']=b=>{
+  const mt=b?'#caa6a0':'#ee8f8d', ft=b?'#e6cf6a':'#fbf1e2';
+  const s=`<clipPath id="bc"><rect x="34" y="48" width="132" height="76" rx="20"/></clipPath><rect x="34" y="48" width="132" height="76" rx="20" fill="${ft}"/><g clip-path="url(#bc)"><rect x="30" y="58" width="140" height="12" fill="${mt}"/><rect x="30" y="80" width="140" height="12" fill="${mt}"/><rect x="30" y="102" width="140" height="12" fill="${mt}"/></g>`+(b?'<ellipse cx="100" cy="128" rx="60" ry="5" fill="#b03a3a" opacity=".35"/>':'');
+  return A(s,face(100,86,b,1),b);
+};
+ART['닭고기']=ART['닭']=b=>{
+  const sk=b?'#c9b58a':'#f4bf94';
+  const s=`<g transform="rotate(-30 100 80)"><rect x="124" y="70" width="36" height="15" rx="7.5" fill="#fff" stroke="#e5ddd0" stroke-width="2"/><circle cx="162" cy="72" r="8.5" fill="#fff" stroke="#e5ddd0" stroke-width="2"/><circle cx="162" cy="85" r="8.5" fill="#fff" stroke="#e5ddd0" stroke-width="2"/><ellipse cx="86" cy="78" rx="52" ry="38" fill="${sk}"/><circle cx="66" cy="60" r="2.4" fill="#d79a6c"/><circle cx="100" cy="56" r="2.4" fill="#d79a6c"/><circle cx="56" cy="86" r="2.4" fill="#d79a6c"/><circle cx="108" cy="102" r="2.4" fill="#d79a6c"/></g>`+spots(b,[[110,100,6],[66,74,5]],'#6e5a38');
+  return A(s,face(87,84,b,1.05),b);
+};
+
+/* ----- 달걀 ----- */
+ART['달걀']=ART['계란']=b=>{
+  const s=`<ellipse cx="100" cy="78" rx="44" ry="56" fill="${b?'#e0cda6':'#f8e8c8'}" stroke="#d3ba8a" stroke-width="2.5"/>`
+   +(b?`<path d="M92 24 L102 44 L90 58 L106 76 L94 96 L102 108" stroke="#6a4f2a" stroke-width="2.6" fill="none" stroke-linejoin="round"/><circle cx="130" cy="64" r="5" fill="#8b6c3f" opacity=".6"/><circle cx="72" cy="96" r="4" fill="#8b6c3f" opacity=".6"/><circle cx="128" cy="102" r="6" fill="#8b6c3f" opacity=".5"/>`
+      :`<ellipse cx="82" cy="50" rx="8" ry="17" fill="#fff" opacity=".65" transform="rotate(18 82 50)"/><text x="100" y="116" font-size="8.5" text-anchor="middle" fill="#8a6a3a" font-family="monospace" font-weight="700">0823 M3FDS2</text>`);
+  return A(s,face(100,76,b,1.1),b);
+};
+
+/* ----- 과일 ----- */
+const stem=(b,x,y)=>`<path d="M${x} ${y} q-3 -12 4 -22" stroke="${b?'#5b4a3a':'#7a5230'}" stroke-width="4.5" fill="none" stroke-linecap="round"/>`;
+const leaf=(x,y,c='#58b448')=>`<path d="M${x} ${y} q18 -12 32 0 q-16 12 -32 0Z" fill="${c}"/>`;
+ART['사과']=b=>A(`<path d="M100 44 C62 24 32 58 42 96 C52 130 84 134 100 124 C116 134 148 130 158 96 C168 58 138 24 100 44Z" fill="#e24a3d"/>${shine(70,70,10,20)}${spots(b,[[72,96,8],[130,104,7]])}${stem(b,100,44)}${b?'<path d="M60 64q10 6 20 0M120 68q12 6 24 0M80 116q14 6 28 0" stroke="#7b3a30" stroke-width="2" fill="none"/>':leaf(104,26)}`,face(100,86,b,1.1),b);
+ART['배']=b=>A(`<path d="M100 28 C112 28 114 46 116 56 C152 70 158 126 100 126 C42 126 48 70 84 56 C86 46 88 28 100 28Z" fill="#dcd25c"/>${[[84,80],[116,84],[96,110],[124,108],[76,104]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.8" fill="#a39a30"/>`).join('')}${shine(78,84,7,16,10)}${spots(b,[[120,96,7],[80,104,6]])}${b?'<path d="M110 118l4 -6 4 6" stroke="#4a3a2a" stroke-width="2.4" fill="none"/>':''}${stem(b,100,30)}`,face(100,96,b,1.05),b);
+ART['감']=b=>A(`<ellipse cx="100" cy="88" rx="56" ry="44" fill="#f28a2e"/>${shine(66,74,9,15,-20)}${spots(b,[[124,100,8],[76,106,7]])}<path d="M100 48 l-28 -6 q4 14 28 14 q24 0 28 -14z" fill="${b?'#8a7a4a':'#5da24a'}"/><rect x="96" y="34" width="8" height="12" rx="3" fill="#7a5230"/>`,face(100,92,b,1.1),b);
+const mand=(c)=>b=>A(`<ellipse cx="100" cy="88" rx="54" ry="45" fill="${c}"/>${shine(68,72,9,15,-20)}${[[72,100],[128,76],[132,106],[86,62]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.8" fill="#d97a10" opacity=".6"/>`).join('')}${spots(b,[[126,98,8],[76,104,6]])}<rect x="96" y="40" width="8" height="8" rx="3" fill="#6b8e3a"/>${b?'':leaf(102,40)}`,face(100,90,b,1.1),b);
+ART['귤']=mand('#f7a62a'); ART['오렌지']=mand('#f58220');
+ART['수박']=b=>{let st='';for(let i=0;i<6;i++){const x=48+i*21;st+=`<path d="M${x} 36q${i%2?10:-10} 46 0 96" stroke="${b?'#5e8a4f':'#2f7a3a'}" stroke-width="${b?3:6}" fill="none" opacity="${b?.5:.8}"/>`;}
+  return A(`<clipPath id="wm"><ellipse cx="100" cy="84" rx="64" ry="48"/></clipPath><ellipse cx="100" cy="84" rx="64" ry="48" fill="#6fb35a"/><g clip-path="url(#wm)">${st}</g>${shine(66,62,10,16,-30)}${spots(b,[[130,104,8],[70,100,7]])}<path d="M100 36 q-2 -8 4 -12" stroke="#6b8e3a" stroke-width="4" fill="none" stroke-linecap="round"/>`,face(100,88,b,1.1),b);};
+ART['참외']=b=>{let st='';for(let i=-2;i<=2;i++) st+=`<path d="M${100+i*14} 32Q${100+i*21} 82 ${100+i*14} 130" stroke="#fff6d6" stroke-width="3.4" fill="none" opacity=".85"/>`;
+  return A(`<clipPath id="cm"><ellipse cx="100" cy="82" rx="43" ry="54"/></clipPath><ellipse cx="100" cy="82" rx="43" ry="54" fill="#f6d64a"/><g clip-path="url(#cm)">${st}</g>${shine(76,60,7,15,-12)}${spots(b,[[122,100,8],[78,106,6]])}<rect x="96" y="22" width="8" height="12" rx="3" fill="#6b8e3a"/>`,face(100,82,b,1.05),b);};
+ART['복숭아']=b=>A(`<path d="M100 38 C52 30 34 84 56 108 C72 128 94 130 100 124 C106 130 128 128 144 108 C166 84 148 30 100 38Z" fill="#ffb5a2"/><path d="M100 40 C92 64 92 100 100 124" stroke="#ff8f86" stroke-width="3" fill="none" opacity=".7"/><ellipse cx="132" cy="96" rx="14" ry="20" fill="#ff8f8f" opacity=".45"/>${shine(70,68,8,14,-20)}${spots(b,[[118,104,8],[72,96,7]])}${b?'':leaf(100,38)}`,face(80,88,b,.95),b);
+ART['포도']=b=>{
+  const pts=[[80,54],[100,50],[120,54],[70,72],[90,70],[110,70],[130,72],[80,90],[100,90],[120,90],[90,108],[110,108],[100,124]];
+  let s=`<path d="M100 50 q-2 -14 6 -22" stroke="#7a5230" stroke-width="4" fill="none" stroke-linecap="round"/>${b?'':leaf(104,30)}`;
+  pts.forEach(([x,y],i)=>{const bad=b&&i%3===1; s+=`<circle cx="${x}" cy="${y}" r="13" fill="${bad?'#9a9a8e':'#7d4bb0'}" stroke="#5a2f86" stroke-width="1.5"/><ellipse cx="${x-4}" cy="${y-4}" rx="3" ry="4.4" fill="#fff" opacity=".4"/>`;});
+  if(b) s+=mold(80,70)+mold(112,104)+`<circle cx="156" cy="128" r="9" fill="#7d4bb0" opacity=".8"/>`;
+  return A(s,face(100,88,b,1),b);
+};
+ART['딸기']=b=>{const seeds=[[84,70],[104,66],[122,74],[76,90],[96,88],[116,92],[132,94],[88,108],[108,110]];
+  return A(`<path d="M100 130 C58 114 44 72 58 54 Q100 40 142 54 C156 72 142 114 100 130Z" fill="#e8404f"/>${seeds.map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="1.8" ry="2.6" fill="#ffe08a"/>`).join('')}${spots(b,[[78,100,7],[126,80,6]])}<path d="M100 56 l-24 -12 l10 14 l-20 4 l24 5 l10 14 l10 -14 l24 -5 l-20 -4 l10 -14z" fill="${b?'#8a8a4a':'#58b448'}"/>`,face(100,100,b,.95),b);};
+ART['바나나']=b=>A(`<path d="M40 50 C34 112 96 144 158 108 C162 102 158 96 152 98 C104 124 72 96 68 44 Z" fill="${b?'#d8c45a':'#ffd93d'}" stroke="#d9b021" stroke-width="2"/><rect x="36" y="38" width="30" height="14" rx="6" fill="#7a5a30" transform="rotate(-8 40 44)"/><circle cx="156" cy="106" r="5" fill="#5a4630"/>${spots(b,[[84,100,5],[116,112,5],[100,106,4]],'#4e3320')}${shine(60,84,4,18,-20)}`,face(100,106,b,.78),b);
+ART['토마토']=b=>A(`<circle cx="100" cy="86" r="52" fill="#e8392f"/>${shine(70,68,9,16,-25)}${spots(b,[[126,104,8],[76,106,7]])}<path d="M100 44 l-18 -8 l8 12 l-18 6 l20 2 l8 12 l8 -12 l20 -2 l-18 -6 l8 -12z" fill="${b?'#8a8a4a':'#58b448'}"/>`,face(100,92,b,1.1),b);
+ART['키위']=b=>A(`<ellipse cx="100" cy="84" rx="54" ry="46" fill="#9c774a"/>${Array.from({length:22},(_,i)=>{const a=i*2.4,r=18+(i%5)*7;return `<path d="M${(100+r*Math.cos(a)*1.1).toFixed(0)} ${(84+r*Math.sin(a)*.9).toFixed(0)}l3 3" stroke="#7a5a30" stroke-width="1.6"/>`;}).join('')}${spots(b,[[124,104,8],[76,100,7]],'#4d3a22')}<circle cx="100" cy="42" r="4" fill="#6b4a28"/>`,face(100,88,b,1.1),b);
+ART['자두']=b=>A(`<circle cx="100" cy="86" r="50" fill="#a34a86"/><path d="M100 38C92 60 92 100 100 134" stroke="#7a2f66" stroke-width="3" fill="none" opacity=".6"/>${shine(72,68,8,15,-25)}${spots(b,[[126,104,8],[76,106,7]],'#4a2038')}${stem(b,100,38)}${b?'':leaf(104,24)}`,face(100,90,b,1.1),b);
+ART['과일']=ART['사과'];
+
+/* ----- 채소 ----- */
+ART['감자']=b=>A(`<ellipse cx="100" cy="84" rx="56" ry="42" fill="#cfa46c" transform="rotate(-8 100 84)"/>${[[66,70],[126,66],[90,108],[132,98],[110,60]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.6" fill="#a47a44"/>`).join('')}${shine(70,66,8,13,-30)}${spots(b,[[126,96,8],[74,98,7]],'#4e3b2a')}${b?'<path d="M96 46l-4 -12M104 46l6 -10" stroke="#8a8a3a" stroke-width="3" stroke-linecap="round"/>':''}`,face(100,86,b,1.1),b);
+ART['고구마']=b=>A(`<path d="M34 90 C34 56 120 40 164 62 C180 74 172 102 132 114 C90 126 34 120 34 90Z" fill="#b24f6e"/><path d="M60 78q30 -14 70 -10M70 104q40 8 70 -8" stroke="#8c3a56" stroke-width="2.4" fill="none" opacity=".6" stroke-linecap="round"/>${shine(70,70,9,12,-25)}${spots(b,[[128,98,8],[84,96,6]],'#4a2433')}`,face(100,86,b,1.1),b);
+ART['양파']=b=>A(`<path d="M100 26 C100 26 96 42 88 48 C58 58 42 86 54 110 C66 132 134 132 146 110 C158 86 142 58 112 48 C104 42 100 26 100 26Z" fill="${'#e5a95c'}"/><path d="M100 48 C84 70 82 100 92 126M100 48 C116 70 118 100 108 126M100 48 C72 66 66 100 74 120M100 48 C128 66 134 100 126 120" stroke="#b97b32" stroke-width="2" fill="none"/><path d="M90 132 l-4 10M100 134 v10M110 132 l4 10" stroke="#8a6a3a" stroke-width="2" stroke-linecap="round"/>${shine(76,76,7,15,18)}${spots(b,[[78,96,9],[124,104,7]],'#4e3b2a')}`,face(100,92,b,1.05),b);
+ART['마늘']=b=>A(`<path d="M100 30 C104 44 120 52 134 72 C150 96 132 124 100 124 C68 124 50 96 66 72 C80 52 96 44 100 30Z" fill="#f7f1e6" stroke="#ddd0b6" stroke-width="2"/><path d="M100 50C86 72 84 100 92 122M100 50C114 72 116 100 108 122" stroke="#dccfb4" stroke-width="2" fill="none"/>${spots(b,[[78,100,7],[124,96,6]],'#5e4a2a')}<path d="M100 30q-2 -10 3 -16" stroke="#c9b88e" stroke-width="4" stroke-linecap="round" fill="none"/>`,face(100,96,b,1.05),b);
+const longveg=(c,c2,bump)=>b=>A(`<g transform="rotate(-12 96 80)"><rect x="28" y="58" width="136" height="46" rx="23" fill="${c}"/><rect x="36" y="64" width="120" height="8" rx="4" fill="${c2}" opacity=".6"/><rect x="160" y="74" width="14" height="16" rx="5" fill="#7a6a3a"/>${bump?Array.from({length:10},(_,i)=>`<circle cx="${44+i*12}" cy="${92-(i%2)*6}" r="2" fill="${c2}"/>`).join(''):''}</g>${b?'<path d="M60 70q8 6 14 0M120 96q8 6 14 0" stroke="#5e5a2a" stroke-width="2.2" fill="none"/>':''}${spots(b,[[130,90,7],[62,86,6]],'#4a4a22')}`,face(92,84,b,1.05),b);
+ART['애호박']=ART['호박']=longveg('#86bb4f','#b9db84',false); ART['오이']=longveg('#3f9a45','#76c274',true);
+ART['당근']=b=>A(`<path d="M138 50 C154 60 150 84 128 94 L40 124 C34 110 36 86 52 72 C78 52 112 42 138 50Z" fill="#f28a2a"/><path d="M80 80q8 4 14 -2M64 104q8 2 14 -4M110 64q8 4 14 -2" stroke="#c6641a" stroke-width="2.4" fill="none" stroke-linecap="round"/><g fill="${b?'#8a9a4a':'#52b24a'}"><ellipse cx="146" cy="40" rx="6" ry="16" transform="rotate(25 146 40)"/><ellipse cx="156" cy="48" rx="6" ry="16" transform="rotate(60 156 48)"/><ellipse cx="136" cy="38" rx="6" ry="16" transform="rotate(-5 136 38)"/></g>${spots(b,[[100,96,6],[60,98,5]],'#5e3a1a')}`,face(106,80,b,.95),b);
+ART['무']=b=>A(`<path d="M100 40 C140 40 150 90 112 128 C106 134 94 134 88 128 C50 90 60 40 100 40Z" fill="#f4f6ea"/><path d="M100 40 C140 40 148 62 144 70 C120 74 80 74 56 70 C52 62 60 40 100 40Z" fill="#c7e394"/><g fill="${b?'#8a9a4a':'#4fae48'}"><ellipse cx="90" cy="28" rx="7" ry="17" transform="rotate(-20 90 28)"/><ellipse cx="110" cy="28" rx="7" ry="17" transform="rotate(20 110 28)"/><ellipse cx="100" cy="24" rx="7" ry="17"/></g>${spots(b,[[78,100,7],[120,92,6]],'#6a5a3a')}`,face(100,92,b,1.05),b);
+ART['배추']=b=>A(`<ellipse cx="100" cy="82" rx="42" ry="56" fill="#cfe27c"/><ellipse cx="100" cy="86" rx="22" ry="46" fill="#f4f7d2"/><path d="M58 50 q8 -18 22 -8 q10 -16 20 -4 q12 -14 22 4 q14 -10 20 10 q-40 -8 -84 -2z" fill="#9ccc5a"/><path d="M100 50V124" stroke="#d9e4a0" stroke-width="2"/>${spots(b,[[70,92,7],[130,104,6]],'#6a5a2a')}`,face(100,90,b,1.05),b);
+ART['상추']=b=>{let s='';for(let i=0;i<8;i++){const a=i*Math.PI/4;s+=`<circle cx="${(100+34*Math.cos(a)).toFixed(0)}" cy="${(80+30*Math.sin(a)).toFixed(0)}" r="20" fill="#76c452"/>`;}
+  return A(s+`<circle cx="100" cy="80" r="34" fill="#8fd16a"/><path d="M100 118V60M100 100L80 84M100 92L122 76" stroke="#bfe6a0" stroke-width="2.2" fill="none" stroke-linecap="round"/>${spots(b,[[66,92,8],[132,98,7]],'#6a5a2a')}`,face(100,88,b,1.05),b);};
+ART['양배추']=b=>A(`<circle cx="100" cy="82" r="52" fill="#8fd05a"/><path d="M100 32C76 56 76 108 100 134M100 32C124 56 124 108 100 134M52 82C78 66 122 66 148 82" stroke="#bfe6a0" stroke-width="2.4" fill="none"/>${shine(68,62,8,14,-25)}${spots(b,[[126,100,8],[72,104,7]],'#6a5a2a')}`,face(100,88,b,1.1),b);
+ART['깻잎']=b=>A(`<path d="M100 130 C40 110 30 60 70 44 C84 38 94 44 100 52 C106 44 116 38 130 44 C170 60 160 110 100 130Z" fill="#3f9a46"/><path d="M100 130V56M100 100L72 78M100 100L128 78" stroke="#7ac47a" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M100 130q2 8 6 12" stroke="#5a8a3a" stroke-width="4" fill="none" stroke-linecap="round"/>${spots(b,[[70,92,7],[130,98,6]],'#5a4a22')}`,face(100,88,b,1),b);
+ART['시금치']=b=>{const g=b?'#6a9a4a':'#4cb04a';
+  return A(`<ellipse cx="68" cy="72" rx="19" ry="42" fill="${g}" transform="rotate(-22 68 72)"/><ellipse cx="132" cy="72" rx="19" ry="42" fill="${g}" transform="rotate(22 132 72)"/><ellipse cx="100" cy="64" rx="22" ry="46" fill="#5cc058"/><path d="M100 110V132M84 106L78 130M116 106L122 130" stroke="#8fd070" stroke-width="3" stroke-linecap="round"/><path d="M92 128h16l-4 8h-8z" fill="#e87a8a"/>${spots(b,[[72,90,6],[128,94,6]],'#5a4a22')}`,face(100,70,b,1),b);};
+ART['파']=ART['대파']=b=>{let s='';[56,100,144].forEach((x,i)=>{s+=`<rect x="${x-17}" y="${i===1?26:34}" width="34" height="${i===1?100:92}" rx="17" fill="${b?'#7a9a4a':'#58b347'}"/><rect x="${x-17}" y="${i===1?84:80}" width="34" height="${i===1?42:46}" rx="17" fill="#f6f8ea"/><rect x="${x-17}" y="${i===1?84:80}" width="34" height="12" fill="#f6f8ea"/>`;});
+  return A(s+spots(b,[[56,60,6],[144,100,6]],'#5a4a22'),face(100,106,b,.8),b);};
+ART['고추']=b=>A(`<path d="M46 112 C50 60 100 40 140 56 C150 60 148 70 138 70 C106 66 86 90 74 118 C68 128 44 126 46 112Z" fill="${b?'#b4524a':'#e0382f'}"/>${shine(62,92,4,16,25)}<path d="M138 56 q12 -12 18 -4 q-4 10 -18 4Z" fill="#4fae48"/><path d="M150 52q8 -14 14 -12" stroke="#4fae48" stroke-width="4" fill="none" stroke-linecap="round"/>${spots(b,[[100,66,5],[70,108,4]],'#4a2a22')}`,face(86,92,b,.68),b);
+ART['브로콜리']=b=>A(`<path d="M84 88 L116 88 L122 126 Q100 134 78 126Z" fill="#a4d66c"/><g fill="${b?'#6a8a4a':'#3d9a3f'}"><circle cx="70" cy="62" r="22"/><circle cx="100" cy="48" r="26"/><circle cx="130" cy="62" r="22"/><circle cx="84" cy="80" r="20"/><circle cx="116" cy="80" r="20"/></g>${shine(86,40,7,10,-20)}${spots(b,[[64,66,6],[124,70,6]],'#7a7a22')}`,face(100,108,b,.78),b);
+ART['버섯']=b=>A(`<path d="M44 82 Q44 34 100 34 Q156 34 156 82Z" fill="#b9825a"/><circle cx="78" cy="60" r="6" fill="#e8cdb0"/><circle cx="108" cy="50" r="5" fill="#e8cdb0"/><circle cx="130" cy="68" r="6" fill="#e8cdb0"/><path d="M82 82 h36 v34 q0 12 -18 12 q-18 0 -18 -12z" fill="#f5ecdf"/>${spots(b,[[70,70,6],[126,60,5]],'#4a3a2a')}`,face(100,102,b,.85),b);
+ART['콩나물']=b=>{let s='';[[64,60],[84,48],[104,44],[124,50],[142,62]].forEach(([x,y])=>{s+=`<path d="M${x} ${y+8}Q${x+(100-x)*.2} 100 ${100+(x-100)*.3} 112" stroke="${b?'#cfc9a0':'#fff'}" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="9" fill="${b?'#b9a85a':'#f4d44a'}"/>`;});
+  return A(s+`<path d="M40 100 Q100 152 160 100Z" fill="#d9b88a"/>${spots(b,[[84,52,4],[124,54,4]],'#4a3a22')}`,face(100,116,b,.8),b);};
+ART['채소']=ART['상추'];
+
+/* ----- 두부 ----- */
+ART['두부']=b=>A(`<rect x="38" y="58" width="124" height="66" rx="14" fill="${b?'#e3d49a':'#fffdf4'}" stroke="#e0dbc6" stroke-width="3"/><path d="M38 76 Q100 62 162 76" stroke="#e8e3cf" stroke-width="3" fill="none"/>${b?'<path d="M60 124q-4 12 0 14M130 124q4 12 0 14" stroke="#cfd8e0" stroke-width="5" stroke-linecap="round"/><ellipse cx="100" cy="138" rx="40" ry="4" fill="#cfe0ee" opacity=".7"/>'+mold(124,74):''}`,face(100,96,b,1.05),b);
+ART['순두부']=b=>A(`<ellipse cx="100" cy="76" rx="58" ry="24" fill="${b?'#e3d49a':'#fffbea'}"/><circle cx="64" cy="70" r="9" fill="${b?'#d6c88c':'#fff'}" opacity=".8"/><circle cx="130" cy="68" r="10" fill="${b?'#d6c88c':'#fff'}" opacity=".8"/><path d="M38 78 Q100 152 162 78Z" fill="#c98f5f"/><path d="M50 90 Q100 120 150 90" stroke="#a8703f" stroke-width="3" fill="none" opacity=".5"/>${b?mold(118,70):''}`,face(100,74,b,.85),b);
+ART['연두부']=b=>A(`<path d="M50 56 L150 56 L142 128 L58 128Z" fill="#eef4f8" stroke="#b9c9d4" stroke-width="3"/><rect x="44" y="46" width="112" height="14" rx="6" fill="#7fc7a0"/><rect x="58" y="66" width="84" height="52" rx="10" fill="${b?'#e3d49a':'#fffcef'}"/>${b?mold(124,76):''}`,face(100,90,b,.95),b);
+
+/* ----- 포장·가공식품 ----- */
+const tagfx=b=>b?`<circle cx="164" cy="34" r="15" fill="#e0564a"/><path d="M157 27l14 14M171 27l-14 14" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>`:`<circle cx="164" cy="34" r="15" fill="#27995a"/><path d="M156.5 34.5l5.5 5.5 10 -10" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+const pk=(fn,fx)=>b=>{
+  const o=fn(b), bulge=b?'transform="translate(100 82) scale(1.09,1.12) translate(-100 -82)"':'';
+  return A(`<g ${bulge}>${o.s}</g>`+(b?mold(...(o.m||[72,70]))+mold(...(o.m2||[122,104])):''),face(o.f[0],o.f[1],b,o.fs||1)+tagfx(b),b);
+};
+ART['우유']=pk(b=>({s:`<path d="M66 60 L82 36 L118 36 L134 60Z" fill="#cfe4f7" stroke="#9cbfe0" stroke-width="2"/><rect x="66" y="60" width="68" height="70" rx="4" fill="#fff" stroke="#9cbfe0" stroke-width="2"/><rect x="66" y="108" width="68" height="14" fill="#6fb2ee"/><rect x="88" y="30" width="24" height="8" rx="3" fill="#6fb2ee"/>`,f:[100,86],fs:.95}));
+ART['요구르트']=pk(b=>({s:`<path d="M82 44 h36 v10 q12 10 12 26 v36 q0 10 -10 10 h-40 q-10 0 -10 -10 v-36 q0 -16 12 -26z" fill="#ffe4ec" stroke="#f3a3bd" stroke-width="2.5"/><rect x="80" y="36" width="40" height="12" rx="5" fill="#ff7aa8"/><rect x="70" y="102" width="60" height="12" fill="#ff9fc0" opacity=".6"/>`,f:[100,84],fs:.95}));
+ART['주스']=ART['음료수']=pk(b=>({s:`<rect x="62" y="48" width="76" height="80" rx="10" fill="#ffb34a" stroke="#e6902a" stroke-width="2.5"/><path d="M118 48V26h16" stroke="#e8e8e8" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="82" cy="116" r="8" fill="#fff" opacity=".6"/>`,f:[100,88],fs:.95}));
+ART['햄']=pk(b=>({s:`<rect x="34" y="52" width="132" height="72" rx="30" fill="#f29aa0"/><rect x="34" y="52" width="26" height="72" rx="12" fill="#e8d9c0"/><path d="M70 60l60 60M92 56l60 60M70 110l50 -50" stroke="#e57a84" stroke-width="2" opacity=".5"/>`,f:[104,88],m:[72,66],m2:[132,106]}));
+ART['소시지']=pk(b=>({s:`<rect x="34" y="40" width="124" height="38" rx="19" fill="#dc6a42" transform="rotate(-6 96 59)"/><rect x="44" y="84" width="124" height="38" rx="19" fill="#d65f38" transform="rotate(4 106 103)"/><path d="M60 52q60 -8 90 0" stroke="#fff" stroke-width="3" opacity=".35" fill="none" stroke-linecap="round" transform="rotate(-6 96 59)"/>`,f:[100,58],fs:.85,m:[66,100],m2:[132,64]}));
+ART['어묵']=pk(b=>({s:`<path d="M34 134 L166 26" stroke="#c9a36a" stroke-width="4" stroke-linecap="round"/><g fill="#f2d9a8" stroke="#d6b070" stroke-width="2.5"><ellipse cx="68" cy="106" rx="30" ry="20" transform="rotate(-40 68 106)"/><ellipse cx="100" cy="80" rx="32" ry="22" transform="rotate(-40 100 80)"/><ellipse cx="134" cy="54" rx="28" ry="19" transform="rotate(-40 134 54)"/></g>`,f:[100,82],fs:.75,m:[56,112],m2:[132,60]}));
+ART['라면']=pk(b=>({s:`<rect x="50" y="34" width="100" height="94" rx="10" fill="#ff9a3c"/><path d="M50 40h100M50 122h100" stroke="#e57a1f" stroke-width="8" stroke-dasharray="4 3"/><circle cx="100" cy="82" r="32" fill="#fff4d0"/><path d="M76 70q12 -8 24 0t24 0M76 84q12 -8 24 0t24 0" stroke="#f0b840" stroke-width="3" fill="none" opacity=".7" stroke-linecap="round"/>`,f:[100,86],fs:.85}));
+ART['과자']=pk(b=>({s:`<path d="M52 44 Q44 82 52 124 L148 124 Q156 82 148 44Z" fill="#ffd04a"/><path d="M50 44h100M50 124h100" stroke="#e8a82a" stroke-width="8" stroke-dasharray="4 3"/><rect x="52" y="86" width="96" height="14" fill="#e8504a" opacity=".85"/>`,f:[100,66],fs:.9}));
+ART['빵']=pk(b=>({s:`<path d="M40 102 Q30 54 70 52 Q100 36 130 52 Q170 54 160 102 Q160 126 100 126 Q40 126 40 102Z" fill="#e5ac66"/><path d="M60 62Q100 44 140 62" stroke="#c98a44" stroke-width="3" fill="none"/><path d="M76 60l6 14M98 56l4 16M120 60l-2 14" stroke="#f7d9a8" stroke-width="3" stroke-linecap="round"/>`,f:[100,96],fs:1,m:[66,70],m2:[130,96]}));
+ART['김치']=pk(b=>({s:`<rect x="58" y="52" width="84" height="78" rx="16" fill="#f4fbfb" stroke="#bcd6d6" stroke-width="2.5"/><rect x="62" y="74" width="76" height="52" rx="12" fill="#e04a3a"/><path d="M70 84q14 -6 28 0M104 92q14 -6 28 0" stroke="#ff8f7a" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="54" y="38" width="92" height="18" rx="7" fill="#d4a84a"/>`,f:[100,100],fs:.9}));
+ART['만두']=pk(b=>({s:`<path d="M36 106 Q40 56 100 54 Q160 56 164 106 Q100 128 36 106Z" fill="#fff4de" stroke="#e8cf9c" stroke-width="2.5"/><path d="M58 70q6 -6 10 -2M78 62q6 -6 10 -2M100 58q6 -6 10 -2M122 62q6 -6 10 -2M142 70q6 -6 10 -2" stroke="#e0c58e" stroke-width="3" fill="none" stroke-linecap="round"/>`,f:[100,92],fs:1,m:[66,92],m2:[132,86]}));
+ART['통조림']=pk(b=>({s:`<rect x="62" y="48" width="76" height="82" fill="#c9d3dc" stroke="#9fb0bd" stroke-width="2.5"/><rect x="62" y="64" width="76" height="48" fill="#e8603f"/><ellipse cx="100" cy="48" rx="38" ry="9" fill="#e5ebf0" stroke="#9fb0bd" stroke-width="2.5"/><ellipse cx="100" cy="130" rx="38" ry="8" fill="#b4c1cc"/><circle cx="100" cy="48" r="4" fill="#9fb0bd"/>`,f:[100,90],fs:.85,m:[70,78],m2:[116,112]}));
+ART['치즈']=pk(b=>({s:`<rect x="38" y="58" width="124" height="68" rx="14" fill="#ffd34d" stroke="#e8b52a" stroke-width="2.5"/><path d="M38 72q62 -22 124 0" stroke="#ffe58a" stroke-width="8" fill="none" stroke-linecap="round"/><circle cx="62" cy="106" r="6" fill="#e8b52a"/><circle cx="142" cy="102" r="7" fill="#e8b52a"/><circle cx="130" cy="78" r="4" fill="#e8b52a"/>`,f:[100,96]}));
+ART['냉동식품']=pk(b=>({s:`<rect x="56" y="38" width="88" height="90" rx="10" fill="#7cc4ef" stroke="#4aa0d8" stroke-width="2.5"/><g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M100 46v22M89 52l22 10M111 52l-22 10"/></g><rect x="56" y="76" width="88" height="14" fill="#4aa0d8" opacity=".35"/>`,f:[100,104],fs:.85}));
+ART['케이크']=pk(b=>({s:`<rect x="44" y="70" width="112" height="56" rx="10" fill="#f3cf9a"/><rect x="44" y="90" width="112" height="10" fill="#fff"/><path d="M44 74 Q100 40 156 74Z" fill="#fff" stroke="#f3e3e3" stroke-width="2"/><circle cx="100" cy="54" r="12" fill="#e8404f"/><path d="M94 44l6 -6 6 6" fill="#58b448" stroke="#58b448" stroke-width="3" stroke-linecap="round"/>`,f:[100,110],fs:.75,m:[64,100],m2:[132,118]}));
+ART['떡']=pk(b=>({s:`<ellipse cx="66" cy="84" rx="32" ry="20" fill="#f6f1ea" stroke="#e0d8c8" stroke-width="2.5"/><ellipse cx="134" cy="84" rx="32" ry="20" fill="#f6f1ea" stroke="#e0d8c8" stroke-width="2.5"/><ellipse cx="100" cy="106" rx="38" ry="22" fill="#fff" stroke="#e0d8c8" stroke-width="2.5"/>`,f:[100,106],fs:.8,m:[56,84],m2:[138,86]}));
+ART['가공식품']=ART['과자']; ART['포장식품']=ART['과자'];
+
+/* ===== 추가 식재료 그림 ===== */
+const C=(b,g,x)=>b?x:g;
+const rnd=(c,o={})=>b=>{
+  const rx=o.rx||52, ry=o.ry||46, cy=o.cy||86, fy=o.fy||cy;
+  let s=`<ellipse cx="100" cy="${cy}" rx="${rx}" ry="${ry}" fill="${c}"/>${o.pat?o.pat(b):''}${shine(100-rx*.45,cy-ry*.35,9,15,-25)}${spots(b,[[100+rx*.45,cy+ry*.3,8],[100-rx*.4,cy+ry*.4,7]],o.sp||'#5e3d28')}`;
+  if(o.top==='stem') s+=stem(b,100,cy-ry+2)+(b?'':leaf(104,cy-ry-16));
+  if(o.top==='crown') s+=`<path d="M82 ${cy-ry+4} l6 -12 l6 8 l6 -12 l6 12 l6 -8 l6 12z" fill="${C(b,'#3f9a46','#7f8a4a')}"/>`;
+  if(o.nubs) s+=`<ellipse cx="${100-rx-3}" cy="${cy}" rx="6" ry="5" fill="${c}"/><ellipse cx="${100+rx+3}" cy="${cy}" rx="6" ry="5" fill="${c}"/>`;
+  return A(s,face(100,fy,b,o.fs||1.1),b);
+};
+ART['레몬']=rnd('#ffe14a',{rx:56,ry:40,nubs:1,top:'stem',cy:90});
+ART['멜론']=rnd('#c8e58c',{top:'stem',pat:b=>`<g stroke="#f4ffd8" stroke-width="2" fill="none" opacity=".8">${[-30,-14,2,18,34].map(x=>`<path d="M${100+x} 42Q${100+x*1.5} 86 ${100+x} 130"/>`).join('')}${[62,82,102,122].map(y=>`<path d="M52 ${y}Q100 ${y+8} 148 ${y}"/>`).join('')}</g>`});
+ART['석류']=rnd('#c93a45',{top:'crown',ry:44,cy:90});
+ART['한라봉']=ART['자몽']=null;
+ART['자몽']=mand('#f2926b');
+ART['한라봉']=b=>A(`<ellipse cx="100" cy="94" rx="54" ry="42" fill="#f7961e"/><path d="M82 56Q100 30 118 56Z" fill="#f7961e"/>${shine(68,82,9,15,-20)}${[[72,106],[128,84],[132,110],[90,70]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.8" fill="#d6740e" opacity=".6"/>`).join('')}${spots(b,[[126,106,8],[74,110,7]])}${stem(b,100,40)}`,face(100,94,b,1.1),b);
+ART['아보카도']=b=>A(`<path d="M100 24C120 24 126 56 142 78C162 108 140 134 100 134C60 134 38 108 58 78C74 56 80 24 100 24Z" fill="${C(b,'#3f6b3a','#4f5f3a')}"/>${shine(76,88,8,16,-15)}${spots(b,[[126,112,8],[78,116,7]],'#2a2a1a')}`,face(100,100,b,1.1),b);
+ART['망고']=b=>A(`<path d="M40 86C40 46 86 34 124 44C160 54 168 98 140 120C110 140 40 128 40 86Z" fill="#ffb02e"/><path d="M124 44C160 54 168 98 140 120C150 100 150 70 124 44Z" fill="#f2623a" opacity=".7"/>${shine(66,66,9,14,-30)}${spots(b,[[100,118,8],[62,100,7]])}<path d="M98 38q4 -12 14 -12" stroke="#7a5230" stroke-width="4" fill="none" stroke-linecap="round"/>${b?'':leaf(110,32)}`,face(92,88,b,1.1),b);
+ART['파인애플']=b=>A(`<path d="M100 22l-8 22l8 -6l8 6z" fill="${C(b,'#3f9a46','#7f8a4a')}"/><path d="M80 44L88 10L96 36L100 4L104 36L112 10L120 44Z" fill="${C(b,'#3f9a46','#7f8a4a')}"/><ellipse cx="100" cy="92" rx="40" ry="48" fill="#f5b73a"/><g stroke="#c98a1c" stroke-width="2" fill="none" opacity=".8">${[-24,-8,8,24].map(x=>`<path d="M${100+x} 48L${100+x+26} 136M${100+x} 48L${100+x-26} 136"/>`).join('')}</g>${spots(b,[[116,106,8],[84,112,7]])}`,face(100,92,b,1.05),b);
+ART['밤']=b=>A(`<path d="M100 40C140 40 156 84 148 108C140 130 60 130 52 108C44 84 60 40 100 40Z" fill="${C(b,'#8a4a24','#6a5a40')}"/><path d="M82 46Q100 30 118 46Q100 58 82 46Z" fill="#d9b88a"/>${shine(70,76,8,14,-20)}${spots(b,[[128,106,8],[76,112,7]],'#2a1a10')}`,face(100,94,b,1.05),b);
+ART['블루베리']=b=>{const bl=C(b,'#4b5fb0','#5b5f8a');
+  const ber=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${bl}"/><circle cx="${x}" cy="${y-r*.55}" r="${r*.22}" fill="#2a3470"/><path d="M${x-r*.35} ${y-r*.55} l${r*.7} 0" stroke="#2a3470" stroke-width="1.6"/>`;
+  return A(ber(66,100,28)+ber(136,100,28)+ber(100,72,34)+`<ellipse cx="88" cy="62" rx="7" ry="4" fill="#fff" opacity=".35"/>`+(b?mold(70,92):''),face(100,82,b,.9),b);};
+ART['체리']=b=>{const rd=C(b,'#d6213a','#8a3a44');
+  return A(`<path d="M72 98C74 66 94 40 128 28M130 100C128 66 126 46 128 28" stroke="${C(b,'#4f8a3a','#6f6a3a')}" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="72" cy="108" r="26" fill="${rd}"/><circle cx="132" cy="108" r="26" fill="${rd}"/>${shine(62,98,5,9,-20)}${shine(122,98,5,9,-20)}${b?'':leaf(124,26,'#58b448')}${spots(b,[[84,118,5],[144,118,5]])}`,face(72,110,b,.7)+face(132,110,b,.7),b);};
+
+/* 채소 */
+const bell=(c,wide)=>b=>{const rx=wide?50:42;
+  return A(`<path d="M${100-rx} 56C${100-rx-8} 44 ${100-rx+10} 40 100 46C${100+rx-10} 40 ${100+rx+8} 44 ${100+rx} 56C${100+rx+6} 100 ${100+rx-8} 130 ${100+rx*.45} 130C${100+rx*.25} 120 ${100-rx*.25} 120 ${100-rx*.45} 130C${100-rx+8} 130 ${100-rx-6} 100 ${100-rx} 56Z" fill="${c}"/><path d="M100 50V124M${100-rx*.5} 52C${100-rx*.6} 84 ${100-rx*.5} 112 ${100-rx*.35} 126M${100+rx*.5} 52C${100+rx*.6} 84 ${100+rx*.5} 112 ${100+rx*.35} 126" stroke="#fff" stroke-width="2" opacity=".25" fill="none"/>${shine(100-rx*.6,70,6,14,10)}${spots(b,[[120,110,8],[78,100,7]],'#4a3a22')}<path d="M100 46q-2 -14 8 -20" stroke="${C(b,'#3f8a3a','#6a7a3a')}" stroke-width="7" fill="none" stroke-linecap="round"/><ellipse cx="100" cy="46" rx="14" ry="5" fill="${C(b,'#3f8a3a','#6a7a3a')}"/>`,face(100,88,b,1.05),b);};
+ART['피망']=bell('#3fa844',false); ART['파프리카']=bell('#e8352f',true);
+ART['가지']=b=>A(`<g transform="rotate(-18 100 84)"><path d="M26 82C26 56 70 52 120 60C150 64 168 74 168 88C168 102 150 112 120 114C70 118 26 110 26 82Z" fill="${C(b,'#6b3a8c','#5a4a6a')}"/><path d="M150 66C168 70 176 86 164 100" stroke="#3a1f50" stroke-width="3" fill="none" opacity=".4"/><path d="M26 70q-12 10 -2 28q16 -6 22 -22Z" fill="${C(b,'#3f8a3a','#6a7a3a')}"/><path d="M24 74q-10 -12 -4 -20" stroke="${C(b,'#3f8a3a','#6a7a3a')}" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="80" cy="68" rx="22" ry="5" fill="#fff" opacity=".28"/></g>${spots(b,[[120,96,8],[70,100,6]],'#2a2a1a')}`,face(100,90,b,1.05),b);
+ART['생강']=b=>A(`<path d="M34 100C30 80 50 74 58 80C54 60 74 52 84 62C90 40 120 44 120 62C140 50 160 66 150 82C170 84 172 108 150 112C130 130 60 128 34 100Z" fill="${C(b,'#d9b27a','#a89870')}"/><path d="M60 100q20 8 44 2M96 70q6 14 24 10" stroke="#b58d54" stroke-width="2.4" fill="none" stroke-linecap="round"/>${spots(b,[[130,102,8],[70,106,6]],'#4a3a22')}`,face(100,96,b,1),b);
+ART['연근']=b=>A(`<ellipse cx="100" cy="82" rx="58" ry="46" fill="${C(b,'#f1e3c8','#cfc09a')}" stroke="${C(b,'#d6c19a','#a89870')}" stroke-width="3"/>${[[100,56],[74,70],[126,70],[70,100],[130,100],[100,112]].map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="9" ry="10" fill="${C(b,'#fff8ea','#8a7a5a')}" stroke="${C(b,'#d6c19a','#6a5a3a')}" stroke-width="2"/>`).join('')}${b?mold(120,60):''}`,face(100,86,b,.9),b);
+ART['우엉']=b=>A(`<path d="M20 124L150 40C158 36 166 44 160 52L36 134C28 136 20 132 20 124Z" fill="${C(b,'#a5733f','#7f6a4a')}"/><path d="M60 110q6 -8 12 -6M96 88q6 -8 12 -6M126 66q6 -8 12 -6" stroke="#6e4a22" stroke-width="2.4" fill="none" stroke-linecap="round"/>${spots(b,[[110,76,6],[60,110,5]],'#2a1a10')}`,face(92,92,b,.9),b);
+ART['도라지']=b=>A(`<path d="M100 130C70 126 60 100 66 70C70 50 84 40 100 40C116 40 130 50 134 70C140 100 130 126 100 130Z" fill="${C(b,'#f6efe3','#d6c9aa')}" stroke="${C(b,'#dccfb4','#b0a07a')}" stroke-width="2.5"/><path d="M80 66q20 6 40 0M76 90q24 6 48 0" stroke="#d3c6a8" stroke-width="2.4" fill="none"/><path d="M96 40q-4 -14 -14 -18M104 40q4 -14 14 -18" stroke="${C(b,'#6aaa4a','#8a8a4a')}" stroke-width="5" fill="none" stroke-linecap="round"/>${spots(b,[[120,112,7],[78,108,6]],'#5e4a2a')}`,face(100,92,b,1),b);
+const bundle=(o)=>b=>{
+  const g=C(b,o.g,o.bg||'#7f8a4a'); let s='';
+  [[62,-8],[78,-3],[92,0],[108,0],[122,3],[138,8]].forEach(([x,r],i)=>{
+    const h=o.h||84-(i%2)*8;
+    s+=o.leaflet?`<path d="M${x} 130L${x+r*.4} ${130-h}" stroke="${g}" stroke-width="6" stroke-linecap="round"/><circle cx="${x+r*.4}" cy="${130-h}" r="10" fill="${g}"/><circle cx="${x+r*.4-8}" cy="${130-h+8}" r="6" fill="${g}"/><circle cx="${x+r*.4+8}" cy="${130-h+8}" r="6" fill="${g}"/>`
+      :`<path d="M${x} 130Q${x+r} ${130-h*.6} ${x+r*1.6} ${130-h}" stroke="${g}" stroke-width="${o.w||9}" fill="none" stroke-linecap="round"/>`;});
+  s+=`<rect x="56" y="98" width="90" height="12" rx="6" fill="${o.band||'#e8c85a'}"/><path d="M62 130h76" stroke="${o.root||'#f2f0e0'}" stroke-width="10" stroke-linecap="round"/>`;
+  if(b) s+=`<path d="M70 70q8 8 14 0M120 76q8 8 14 0" stroke="#5e5a2a" stroke-width="2.4" fill="none"/>`;
+  return A(s,face(100,112,b,.85),b);};
+ART['부추']=bundle({g:'#4cb04a',w:8,h:86}); ART['미나리']=bundle({g:'#5fbf52',leaflet:1,h:80,root:'#e8d9b0'});
+ART['쑥갓']=bundle({g:'#6ac05a',leaflet:1,h:70,root:'#d8e8b8'}); ART['셀러리']=bundle({g:'#9bd06a',w:12,h:70,root:'#d4e8a8'});
+ART['쪽파']=b=>{let s='';[[56,18],[84,6],[116,-6],[144,-16]].forEach(([x,r],i)=>{s+=`<path d="M${x} 104Q${x+r} 64 ${x+r*1.3} ${34+i*4}" stroke="${C(b,'#52b84a','#7f8a4a')}" stroke-width="9" fill="none" stroke-linecap="round"/><circle cx="${x}" cy="114" r="14" fill="${C(b,'#f6f0f2','#d0c8b0')}" stroke="#d9cfd4" stroke-width="2"/><path d="M${x-3} 126q-4 8 -8 8M${x+3} 126q2 8 8 8" stroke="#c9bfa0" stroke-width="2" fill="none"/>`;});
+  return A(s,face(100,116,b,.8),b);};
+ART['청경채']=b=>A(`<g fill="${C(b,'#4cb04a','#7f8a4a')}"><ellipse cx="64" cy="60" rx="24" ry="30" transform="rotate(-18 64 60)"/><ellipse cx="136" cy="60" rx="24" ry="30" transform="rotate(18 136 60)"/><ellipse cx="100" cy="52" rx="26" ry="32"/></g><path d="M70 130L62 84Q100 100 138 84L130 130Z" fill="${C(b,'#e4f2c0','#cfd2a0')}"/><path d="M86 130V90M100 130V92M114 130V90" stroke="#bcd88a" stroke-width="2.4" opacity=".8"/>${spots(b,[[130,110,6]],'#4a4a22')}`,face(100,108,b,.9),b);
+ART['열무']=b=>A(`<g fill="${C(b,'#4cb04a','#7f8a4a')}"><ellipse cx="68" cy="52" rx="14" ry="30" transform="rotate(-20 68 52)"/><ellipse cx="132" cy="52" rx="14" ry="30" transform="rotate(20 132 52)"/><ellipse cx="100" cy="42" rx="14" ry="32"/></g><path d="M100 70C132 70 140 106 106 134C102 138 98 138 94 134C60 106 68 70 100 70Z" fill="${C(b,'#f4f6ea','#d3d2b0')}"/><path d="M100 70C124 70 134 84 130 94C112 96 88 96 70 94C66 84 76 70 100 70Z" fill="${C(b,'#d9b3d6','#b8a0a8')}" opacity=".7"/>${spots(b,[[116,112,6]],'#4a4a22')}`,face(100,100,b,.8),b);
+ART['단호박']=b=>A(`<ellipse cx="100" cy="90" rx="58" ry="42" fill="${C(b,'#2f7a45','#4a5f3a')}"/><path d="M100 48C80 70 80 112 100 132M70 54C50 76 52 108 72 128M130 54C150 76 148 108 128 128" stroke="${C(b,'#7fc08a','#8a9a6a')}" stroke-width="3" fill="none" opacity=".7"/>${shine(66,72,8,12,-20)}${spots(b,[[130,108,8],[70,112,7]],'#2a2a1a')}<path d="M100 50q-2 -14 6 -18" stroke="#8a7a3a" stroke-width="8" fill="none" stroke-linecap="round"/>`,face(100,92,b,1.1),b);
+ART['옥수수']=b=>{let k='';for(let r=0;r<6;r++)for(let c=0;c<4;c++)k+=`<circle cx="${82+c*12}" cy="${40+r*14}" r="5" fill="${C(b,'#ffd23a','#cdb455')}"/>`;
+  return A(`<path d="M56 134C46 100 56 50 100 32C144 50 154 100 144 134Z" fill="${C(b,'#4cb04a','#7f8a4a')}"/><rect x="76" y="30" width="48" height="94" rx="22" fill="${C(b,'#ffd23a','#cdb455')}"/>${k}<path d="M56 134C42 104 58 60 82 44C80 80 82 110 100 134Z" fill="${C(b,'#6ac05a','#8a9a5a')}"/>${b?mold(110,60):''}`,face(100,96,b,.8),b);};
+ART['콜리플라워']=b=>A(`<path d="M84 90L116 90L122 128Q100 136 78 128Z" fill="${C(b,'#a4d66c','#a8b87a')}"/><g fill="${C(b,'#fbf8ec','#d9d0b0')}" stroke="#e6e0cc" stroke-width="2"><circle cx="68" cy="70" r="22"/><circle cx="100" cy="52" r="27"/><circle cx="134" cy="70" r="22"/><circle cx="84" cy="84" r="22"/><circle cx="118" cy="84" r="22"/></g>${spots(b,[[116,90,6],[78,76,6]],'#4a4a22')}`,face(100,84,b,.95),b);
+ART['아스파라거스']=b=>{let s='';[[64,-6],[100,0],[136,6]].forEach(([x,r],i)=>{const y=i===1?26:36;s+=`<path d="M${x} 132L${x+r} ${y+14}" stroke="${C(b,'#6ab04a','#8a9a5a')}" stroke-width="12" stroke-linecap="round"/><path d="M${x+r-9} ${y+22}q9 -22 18 0q-9 6 -18 0Z" fill="${C(b,'#3f8a3a','#6a7a3a')}"/>`;});
+  return A(s+`<rect x="52" y="100" width="96" height="10" rx="5" fill="#e8c85a"/>`,face(100,84,b,.85),b);};
+ART['숙주']=b=>{let s='';[[66,60],[84,48],[104,44],[124,50],[142,62]].forEach(([x,y])=>{s+=`<path d="M${x} ${y+8}Q${x+(100-x)*.2} 100 ${100+(x-100)*.3} 114" stroke="${C(b,'#f4f6e0','#cfc9a0')}" stroke-width="7" fill="none" stroke-linecap="round"/><ellipse cx="${x}" cy="${y}" rx="8" ry="6" fill="${C(b,'#a6cf6a','#8a8a5a')}"/>`;});
+  return A(s+(b?mold(116,96):''),face(100,100,b,.9),b);};
+
+/* 생선 */
+ART['가자미']=fish({c:'#b89a6a',bl:'#f0e4c8',rx:54,ry:34,sp:1}); ART['대구']=fish({c:'#9a8f6e',bl:'#e8e2cc',rx:60,ry:28,sp:1});
+ART['장어']=fish({c:'#6a6050',bl:'#efe3bf',rx:70,ry:11}); ART['방어']=fish({c:'#6f8da3',bl:'#f3e6a3',rx:64,ry:26});
+ART['전어']=fish({c:'#7e9fb5',bl:'#eef3f7',rx:50,ry:24,sp:1}); ART['멸치']=fish({c:'#9fb4c4',bl:'#f4f8fb',rx:38,ry:12});
+ART['병어']=fish({c:'#c7ccd0',bl:'#f2f4f5',rx:44,ry:38}); ART['숭어']=fish({c:'#8a9aa0',bl:'#e6ecee',rx:62,ry:24});
+ART['도미']=ART['참돔'];
+
+/* 고기 */
+ART['등심']=slab('#c64a48','#7a3a3b','#fbf3e4','#e0cf8a'); ART['안심']=slab('#d6544e','#7c3a3b','#f4ecdc','#e0cf8a');
+ART['오리고기']=slab('#b4413f','#6e3a3b','#f3e2b8','#e0cf8a');
+ART['갈비']=b=>A(`<g stroke="${C(b,'#f4ecdc','#d8cbb0')}" stroke-width="12" stroke-linecap="round"><path d="M40 56H72M40 86H72M40 116H72"/></g><path d="M62 42Q110 28 160 44Q172 84 160 126Q110 140 62 128Q54 84 62 42Z" fill="${C(b,'#cf4b45','#7c3a3b')}"/><path d="M80 60q30 -8 62 0M80 90q30 -8 62 0" stroke="#fbf3e4" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8"/>${shine(88,50,8,5,0)}`,face(112,86,b,1),b);
+ART['닭가슴살']=b=>A(`<path d="M42 100C36 60 70 36 112 38C150 40 168 70 156 100C146 124 70 132 42 100Z" fill="${C(b,'#f6c9bb','#c7b89a')}"/><path d="M62 70q30 -14 70 -4M62 96q40 10 80 -2" stroke="#fff" stroke-width="3" fill="none" opacity=".45" stroke-linecap="round"/>${b?'<ellipse cx="100" cy="124" rx="52" ry="6" fill="#b09a5a" opacity=".4"/>':''}`,face(104,84,b,1),b);
+
+/* 곡물·해조류 */
+const sack=(c,txt,tc)=>pk(b=>({s:`<path d="M54 44Q100 28 146 44L154 126Q100 138 46 126Z" fill="${c}" stroke="#00000022" stroke-width="2"/><path d="M54 44Q100 58 146 44" stroke="#00000033" stroke-width="3" fill="none"/><text x="100" y="116" text-anchor="middle" font-family="Jua,sans-serif" font-size="20" fill="${tc||'#6b4a1f'}">${txt}</text>`,f:[100,82],fs:.95}));
+ART['쌀']=sack('#f7f0dc','쌀'); ART['현미']=sack('#e4cfa0','현미'); ART['잡곡']=sack('#d9c49a','잡곡');
+ART['밀가루']=sack('#fffdf6','밀가루','#8a6a2f'); ART['설탕']=sack('#f2f6fb','설탕','#4a6a9a'); ART['소금']=sack('#eef4f6','소금','#4a7a8a');
+ART['콩']=b=>A([[66,92],[100,70],[134,92],[84,114],[118,114]].map(([x,y],i)=>`<ellipse cx="${x}" cy="${y}" rx="24" ry="17" fill="${C(b,i%2?'#e9c46a':'#f0d27a','#a89a6a')}" transform="rotate(${i*25-20} ${x} ${y})"/><path d="M${x-8} ${y-3}q8 -4 16 0" stroke="#c9a23a" stroke-width="2" fill="none" opacity=".7"/>`).join('')+(b?mold(96,64):''),face(100,94,b,.9),b);
+ART['김']=b=>A(`<rect x="46" y="50" width="108" height="76" rx="6" fill="${C(b,'#1f3a2a','#4a5a3a')}" transform="rotate(-4 100 88)"/><rect x="42" y="44" width="108" height="76" rx="6" fill="${C(b,'#2b4a37','#6a7a4a')}"/><path d="M52 56h88M52 112h88" stroke="#4a7a5a" stroke-width="2" opacity=".5"/>${b?`<g fill="#e8e0b0"><circle cx="70" cy="64" r="4"/><circle cx="120" cy="76" r="5"/><circle cx="90" cy="108" r="4"/></g>${mold(124,100)}`:'<path d="M60 64l20 -4M110 100l24 -6" stroke="#6aa07a" stroke-width="3" stroke-linecap="round" opacity=".6"/>'}`,face(96,82,b,1),b);
+ART['미역']=b=>A(`<path d="M40 110C46 70 70 50 96 70C112 82 122 58 150 52C160 80 150 120 110 126C80 130 52 130 40 110Z" fill="${C(b,'#3a5a2a','#5a5a3a')}"/><path d="M52 104q30 -34 60 -10M96 74q24 -10 44 -12" stroke="#6a9a4a" stroke-width="3" fill="none" opacity=".6"/>${b?mold(120,96):''}`,face(94,98,b,.95),b);
+ART['다시마']=b=>A(`<path d="M30 110C44 74 70 62 100 66C130 70 158 60 172 40L176 70C160 110 120 128 80 126C54 126 36 122 30 110Z" fill="${C(b,'#3c4a2a','#5f5f3f')}"/><path d="M50 108q40 -26 112 -52" stroke="#e8e8d8" stroke-width="3" stroke-dasharray="2 5" fill="none" opacity=".7"/>${b?mold(116,98):''}`,face(96,98,b,.95),b);
+ART['파래']=b=>A(`<path d="M36 100C44 60 78 44 104 64C124 78 140 54 164 60C170 92 150 124 108 126C74 128 42 124 36 100Z" fill="${C(b,'#8fd05a','#8f9a5a')}"/><path d="M52 96q26 -30 56 -8M110 74q22 -10 40 -6" stroke="#c8ec9a" stroke-width="3" fill="none" opacity=".7"/>${b?mold(124,98):''}`,face(94,98,b,.95),b);
+
+/* 포장식품 추가 */
+ART['식용유']=pk(b=>({s:`<path d="M80 48h40v14q16 8 16 26v36q0 10 -10 10h-52q-10 0 -10 -10v-36q0 -18 16 -26z" fill="#ffd35a" stroke="#e6a82a" stroke-width="2.5"/><rect x="88" y="34" width="24" height="14" rx="4" fill="#e6a82a"/><rect x="72" y="84" width="56" height="22" rx="5" fill="#fff" opacity=".85"/>`,f:[100,64],fs:.8}));
+ART['간장']=pk(b=>({s:`<path d="M82 40h36v16q18 8 18 28v38q0 10 -10 10h-52q-10 0 -10 -10v-38q0 -20 18 -28z" fill="#3a2418" stroke="#2a1a10" stroke-width="2.5"/><rect x="84" y="28" width="32" height="14" rx="4" fill="#c9a23a"/><rect x="72" y="84" width="56" height="24" rx="5" fill="#f4e6c8"/>`,f:[100,66],fs:.8}));
+ART['잼']=pk(b=>({s:`<rect x="58" y="46" width="84" height="84" rx="14" fill="#e8403a" stroke="#b02a2a" stroke-width="2.5"/><rect x="54" y="36" width="92" height="16" rx="6" fill="#f4e6c8"/><rect x="68" y="86" width="64" height="28" rx="6" fill="#fff" opacity=".85"/>`,f:[100,68],fs:.9}));
+ART['시리얼']=pk(b=>({s:`<rect x="52" y="30" width="96" height="102" rx="8" fill="#ffb347" stroke="#d98a1c" stroke-width="2.5"/><circle cx="84" cy="106" r="8" fill="#f4d58a"/><circle cx="104" cy="114" r="7" fill="#f4d58a"/><circle cx="122" cy="104" r="8" fill="#f4d58a"/>`,f:[100,70],fs:.9}));
+ART['아이스크림']=pk(b=>({s:`<path d="M72 74L100 134L128 74Z" fill="#e2b06a" stroke="#c98a44" stroke-width="2"/><path d="M80 86l40 0M86 102l28 0" stroke="#c98a44" stroke-width="2"/><circle cx="100" cy="58" r="30" fill="#ffd1e0"/><circle cx="76" cy="72" r="16" fill="#fff0f4"/><circle cx="124" cy="72" r="16" fill="#cfe9ff"/>`,f:[100,58],fs:.75}));
+ART['초콜릿']=pk(b=>({s:`<rect x="48" y="44" width="104" height="84" rx="8" fill="#6b3a22" stroke="#4a2614" stroke-width="2.5"/><path d="M74 44V128M100 44V128M126 44V128M48 72H152M48 100H152" stroke="#4a2614" stroke-width="2"/>`,f:[100,86],fs:.9}));
+ART['젤리']=pk(b=>({s:`<path d="M50 46Q100 30 150 46L146 128Q100 138 54 128Z" fill="#ff7aa8" stroke="#d94a7a" stroke-width="2.5"/><circle cx="76" cy="104" r="9" fill="#ffd23a"/><circle cx="102" cy="112" r="9" fill="#7fd36a"/><circle cx="126" cy="102" r="9" fill="#a678ff"/>`,f:[100,72],fs:.9}));
+ART['국수']=pk(b=>({s:`<g stroke="#f2deaa" stroke-width="6" stroke-linecap="round">${[70,82,94,106,118,130].map(x=>`<path d="M${x} 34V124"/>`).join('')}</g><rect x="60" y="76" width="80" height="14" rx="4" fill="#e8403a"/>`,f:[100,106],fs:.75}));
+ART['맛살']=pk(b=>({s:`<g>${[0,1,2].map(i=>`<rect x="38" y="${46+i*28}" width="124" height="20" rx="10" fill="#fff4ec"/><rect x="94" y="${46+i*28}" width="68" height="20" rx="10" fill="#f0604a"/>`).join('')}</g>`,f:[70,66],fs:.7}));
+ART['두유']=pk(b=>({s:`<path d="M66 60 L82 36 L118 36 L134 60Z" fill="#f4ead2" stroke="#c9b27a" stroke-width="2"/><rect x="66" y="60" width="68" height="70" rx="4" fill="#fffaf0" stroke="#c9b27a" stroke-width="2"/><rect x="66" y="108" width="68" height="14" fill="#c9a23a"/><circle cx="100" cy="42" r="0"/>`,f:[100,86],fs:.95}));
+
+/* 분류 기본 그림 */
+Object.assign(ART,{'~fish':ART['생선'],'~shell':ART['조개'],'~gastro':ART['전복'],'~crab':ART['새우'],'~squid':ART['오징어'],'~meat':ART['고기'],'~egg':ART['달걀'],'~fruit':ART['사과'],'~veg':ART['상추'],'~tofu':ART['두부'],'~pack':ART['과자'],'~grain':ART['쌀'],'~sea':ART['김']});
+
+/* 캐릭터 싱싱이 */
+const MASCOT=w=>`<svg viewBox="0 0 130 140" width="${w}" height="${Math.round(w*140/130)}" role="img" aria-label="캐릭터 싱싱이" xmlns="http://www.w3.org/2000/svg">
+<ellipse cx="65" cy="133" rx="34" ry="5" fill="#000" opacity=".08"/>
+<path d="M30 92 q-20 -6 -22 -26" stroke="#3cae68" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="8" cy="64" r="8" fill="#bff0cd" stroke="#3cae68" stroke-width="3"/>
+<path d="M100 92 q16 4 22 -12" stroke="#3cae68" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="122" cy="76" r="8" fill="#bff0cd" stroke="#3cae68" stroke-width="3"/>
+<ellipse cx="65" cy="94" rx="40" ry="36" fill="#bff0cd" stroke="#3cae68" stroke-width="3.5"/>
+<ellipse cx="48" cy="130" rx="11" ry="6" fill="#3cae68"/><ellipse cx="82" cy="130" rx="11" ry="6" fill="#3cae68"/>
+<g fill="#fff" stroke="#cfe6d4" stroke-width="3"><circle cx="46" cy="42" r="15"/><circle cx="65" cy="34" r="18"/><circle cx="84" cy="42" r="15"/><rect x="44" y="46" width="42" height="16" rx="5"/></g>
+<path d="M65 18 C58 4 44 8 42 2 C54 -3 64 4 65 18Z M65 18 C72 4 86 8 88 2 C76 -3 66 4 65 18Z" fill="#4cc275" transform="translate(0 4)"/>
+${face(65,96,false,1.35)}</svg>`;
+
+/* ---------- 확인할 마크와 표시 ---------- */
+const MARK = {
+  gap:{seal:'GAP',c:'#2b7a4b',name:'농산물우수관리(GAP) 인증',
+    desc:'농산물을 키우고, 거두고, 씻고, 포장해서 파는 과정에서 농약·중금속·해로운 미생물 같은 위험 요소를 관리했다는 표시예요.',
+    look:'포장지의 <b>GAP 인증 표시</b>, 인증번호, 생산자 이름과 연락처'},
+  eco:{seal:'친환경',c:'#5b8a24',name:'친환경 농산물 인증(유기농·무농약)',
+    desc:'환경을 지키려고 합성농약과 화학비료 사용을 줄여 키운 농산물이에요. 무농약은 합성농약을 쓰지 않고, 화학비료는 권장량의 3분의 1 이하로 사용했다는 뜻이에요.',
+    look:'포장지의 <b>유기농, 무농약</b> 인증 표시(초록색 계열)'},
+  haccp:{seal:'HACCP\n해썹',c:'#1f6fa8',name:'해썹(HACCP) 인증',
+    desc:'원재료부터 소비자가 먹기 전까지 위험 요소를 미리 찾아내고, 꼭 관리해야 할 지점을 정해 관리하는 안전 관리 체계를 적용했다는 표시예요.',
+    look:'제품 포장의 <b>HACCP(해썹) 마크</b>'},
+  trace:{seal:'이력\n번호',c:'#0f7f8c',name:'수산물 이력제 표시',
+    desc:'어디서 잡히거나 길러져 어떻게 유통됐는지 기록을 남기는 제도예요. 이력번호로 그 수산물의 정보를 확인할 수 있어요.',
+    look:'포장, 용기, 꼬리표의 <b>인증 표시</b>와 이력번호 13자리 또는 QR코드'},
+  ltrace:{seal:'이력\n번호',c:'#8c4a2f',name:'축산물 이력번호',
+    desc:'이력번호를 조회하면 그 축산물의 생산과 유통 정보를 확인할 수 있어요. 축산물품질평가원 서비스에서는 이력, 등급, HACCP 정보를 한 번에 볼 수 있어요.',
+    look:'포장지의 <b>이력번호</b>(소고기 등 해당 품목)'},
+  origin:{seal:'원산지',c:'#6a5a9a',name:'원산지 표시',
+    desc:'어느 나라, 어느 지역에서 생산하거나 잡은 식재료인지 알려 주는 표시예요. 이름이 같아도 원산지가 다를 수 있으니 꼭 읽어 봐요.',
+    look:'포장지나 가격표의 <b>원산지</b> 글자'},
+  gradeMeat:{seal:'등급',c:'#a33b3b',name:'축산물 품질 등급 표시',
+    desc:'고기의 품질을 검사해서 매긴 등급이에요. 닭고기는 1+, 1, 2등급과 등급 판정 일자를 확인해요. 돼지고기는 등급 판정을 받고 유통되지만, 가게에서 등급을 표시하는 것은 의무가 아니라서 없을 수도 있어요.',
+    look:'포장지의 <b>등급</b>과 <b>등급 판정 일자</b>'},
+  gradeEgg:{seal:'등급',c:'#a8742a',name:'달걀 품질 등급',
+    desc:'달걀은 겉모습을 보고, 빛을 비춰 속을 보고, 깨뜨려 노른자와 흰자 상태까지 살핀 뒤 1+, 1, 2등급으로 나눠요.',
+    look:'포장 용기의 <b>등급 판정 표시</b>'},
+  expiry:{seal:'소비\n기한',c:'#b2562a',name:'소비기한(유통기한) 확인',
+    desc:'소비기한은 표시된 보관 방법을 지킬 때 먹어도 안전한 기한이에요. 유통기한은 가게에서 팔 수 있는 기한이라서, 두 가지가 섞여 팔릴 수 있어요. 어느 쪽이든 날짜가 지난 식품은 먹지 않는 게 좋아요.',
+    look:'포장지의 <b>소비기한 또는 유통기한</b>과 보관 방법(냉장 0~10℃, 냉동 -18℃ 이하, 실온 1~35℃)'},
+  label:{seal:'표시\n사항',c:'#3d5a80',name:'식품 표시사항 읽기',
+    desc:'포장에는 제품명, 내용량, 원재료명과 함량, 영양성분 같은 정보가 적혀 있어요. 알레르기가 있다면 원재료 표시를 꼭 읽어요.',
+    look:'<b>원재료명</b>, 알레르기 유발 원재료, 영양성분'},
+  eggcode:{seal:'산란\n일자',c:'#8a6a1f',name:'달걀 껍데기 표시(난각 표시)',
+    desc:'달걀 껍데기에는 10자리가 찍혀 있어요. 앞 4자리는 닭이 알을 낳은 날, 가운데 5자리는 생산자, 마지막 1자리는 닭을 키운 환경이에요.',
+    look:'껍데기에 찍힌 <b>앞 4자리 숫자(산란일자)</b>. 아래에서 직접 읽어 봐요.'}
+};
+
+/* ---------- 분류별 기본 내용 ---------- */
+const SEAFOOD_SAFE = [
+  '수산물은 장보기 마지막에 사요. 아이스박스나 아이스팩으로 차갑게 집까지 가져와요.',
+  '집에 오면 바로 냉장·냉동 보관하고, 빨리 조리해요.',
+  '수돗물로 2~3번 깨끗이 씻고, 날것(회)용 칼과 도마는 따로 써요.',
+  '해동은 냉장실이나 전자레인지에서 해요. 실온이나 따뜻한 물에 오래 두거나, 녹였다 얼리기를 반복하지 않아요.',
+  '노약자나 간이 약한 사람은 어패류를 날것으로 먹지 말고, 85℃에서 1분 이상 익혀 먹어요.'
+];
+const CAT = {
+  fish:{label:'생선(어류)',scene:'fish',step:5,
+    good:['몸통에 탄력이 있고, 그 생선 특유의 색과 광택이 있는 것','눈알이 투명하고 밖으로 튀어나온 것','아가미가 선홍색이고 단단한 것','비늘에 윤기가 나고 단단히 붙어 있는 것','배가 제자리에 있고 탄력이 좋은 것','비린내나 이상한 냄새가 심하지 않은 것'],
+    bad:['눈이 뿌옇거나 안으로 푹 들어간 것','아가미가 갈색이나 회색으로 변한 것','비늘이 많이 떨어지고 윤기가 없는 것','몸통이 흐물흐물하고 배가 늘어지거나 터진 것','냉동 진공포장 안쪽에 성에가 낀 것(녹았다가 다시 얼었을 수 있어요)'],
+    cap:{g:'눈이 맑게 튀어나오고 아가미가 선홍색이에요',b:'눈이 흐리고 들어가며 아가미가 갈색이에요'},
+    marks:['trace','origin'],safe:SEAFOOD_SAFE},
+  shell:{label:'조개류(패류)',scene:'shell',step:5,
+    good:['껍데기가 단단히 닫혀 있는 것','껍데기가 약간 벌어져 있어도 가볍게 두드리면 닫히는 것','껍데기가 깨지지 않고 이물질이 보이지 않는 것'],
+    bad:['살짝 벌어진 껍데기를 두드려도 닫히지 않는 것(사지 않는 것이 좋아요)','껍데기가 깨지거나 이물질이 붙어 있는 것','냉동 포장 안에 성에나 얼음이 많이 낀 것'],
+    cap:{g:'껍데기가 꼭 닫혀 있으면 살아 있다는 신호예요',b:'두드려도 닫히지 않으면 사지 않아요'},
+    marks:['origin','trace'],
+    safe:SEAFOOD_SAFE.concat(['굴, 조개 같은 어패류는 가운데까지 85℃에서 1분 이상 익혀 먹어요.','바닷가에서 야생 조개를 마음대로 따서 먹지 않아요. 패류독소가 있으면 위험해요. 독소 기준을 넘은 바다는 채취가 금지돼요.'])},
+  gastro:{label:'전복·소라(복족류)',scene:'shell',step:5,
+    good:['살을 만졌을 때 움직임(활력)이 좋은 것','이물질이 보이지 않는 것'],
+    bad:['만져도 움직이지 않고 축 처진 것','이물질이 붙어 있거나 상한 것'],
+    cap:{g:'만지면 움직이고 이물질이 없어요',b:'만져도 반응이 없고 상한 것은 피해요'},
+    marks:['origin','trace'],safe:SEAFOOD_SAFE},
+  crab:{label:'새우·게(갑각류)',scene:'crab',step:5,
+    good:['다리가 떨어지지 않고 몸에 잘 붙어 있는 것','아가미나 관절 부위가 어둡게 변하지 않은 것'],
+    bad:['아가미나 관절 부위가 어둡게 변색된 것','다리가 떨어졌거나 헐거운 것'],
+    cap:{g:'다리가 모두 붙어 있고 관절이 깨끗해요',b:'다리가 떨어지고 관절이 어두워요'},
+    marks:['origin','trace'],safe:SEAFOOD_SAFE},
+  squid:{label:'오징어·낙지(연체류)',scene:'squid',step:5,
+    good:['몸통에 탄력이 있고 윤기가 나는 것','눈이 또렷한 것','얼음이나 냉장 상태로 차갑게 보관된 것'],
+    bad:['몸통이 흐물거리고 윤기가 없는 것','눈이 뿌옇거나 꺼진 것','냉동 포장 안쪽에 성에가 많이 낀 것'],
+    cap:{g:'윤기가 나고 눈이 또렷해요',b:'윤기가 없고 눈이 흐려요'},
+    marks:['origin','trace'],safe:SEAFOOD_SAFE},
+  meat:{label:'고기(육류)',scene:'meat',step:4,
+    good:['냉장·냉동 보관 상태가 좋은 것','고기의 색깔, 윤기, 탄력이 좋은 것','포장 안에 육즙(핏물)이 많이 고여 있지 않은 것','포장지의 날짜와 표시사항을 확인한 것'],
+    bad:['포장 안에 육즙이 많이 고인 것','색이 탁하거나 변한 것','실온에 오래 놓여 있었던 것'],
+    cap:{g:'색이 곱고 윤기가 나요',b:'색이 탁하고 육즙이 많이 흘렀어요'},
+    marks:['haccp','ltrace','gradeMeat'],
+    safe:['고기를 살 때는 장보기 마지막에 사고, 1시간 안에 냉장고에 넣어요. 어렵다면 아이스박스와 아이스팩을 써요.','날고기와 생선은 채소·과일과 닿지 않게 따로 담고 따로 보관해요.','고기·생선·채소는 칼과 도마를 구분하고, 쓴 뒤에는 세제로 씻어요.','햄·소시지는 가운데 온도 75℃에서 1분 이상, 다진 고기는 속까지 완전히 익혀요.','냉동은 한 번 먹을 만큼씩 나눠서 하고, 해동한 고기를 다시 얼리지 않아요.']},
+  egg:{label:'달걀',scene:'egg',step:0,
+    good:['껍데기 표면이 깨끗하고 매끈하며 금이 가지 않은 것','껍데기에 찍힌 산란일자(앞 4자리)가 최근인 것','포장에 등급 판정 표시가 있는 것'],
+    bad:['껍데기에 금이 가거나 깨진 것','얼룩과 오물이 많이 묻은 것','산란일자가 오래된 것'],
+    cap:{g:'매끈하고 산란일자가 찍혀 있어요',b:'금이 가고 얼룩이 있어요'},
+    marks:['eggcode','gradeEgg'],
+    safe:['달걀은 사 오면 냉장 보관해요. 냉장 보관하면 산란일로부터 30일이 지난 때에도 신선도가 유지된다고 해요.','달걀이 생채소와 직접 닿지 않게 보관해요.','달걀이나 생고기를 만진 뒤에는 손을 씻고 다른 재료를 다뤄요.'],
+    extra:'신선한 달걀은 깨뜨렸을 때 흰자와 노른자가 또렷이 나뉘고, 노른자가 봉긋하고 탄력이 있어요. 흔들어도 소리가 나지 않고, 물에 넣으면 가라앉아요.'},
+  fruit:{label:'과일',scene:'fruit',step:2,
+    good:['전체 모양을 보고 상처나 흠집이 없고 매끈한 것','그 과일 고유의 색이 선명하고 고른 것','들었을 때 묵직하고 단단한 것'],
+    bad:['상처, 멍, 무른 곳이 있는 것','꼭지가 시들거나 마르고 쉽게 부서지는 것','색이 고르지 않고 쭈글쭈글한 것'],
+    cap:{g:'흠집이 없고 색이 곱고 단단해요',b:'상처와 멍이 있고 시들었어요'},
+    marks:['gap','eco','origin'],
+    safe:['과일과 채소는 흐르는 물로 씻어서 먹어요.','씻어 놓은 채소·과일은 실온에 2시간 넘게 두지 않아요.','날고기나 생선을 씻을 때 물이 채소·과일에 튀지 않게 해요.'],
+    cmp:true},
+  veg:{label:'채소',scene:'veg',step:2,
+    good:['그 채소 고유의 색이 선명하고 상처가 없는 것','손질해 놓은 것보다 껍질이 있는 것(색과 윤기로 신선함을 알 수 있어요)','크기에 비해 묵직하고 단단한 것'],
+    bad:['무르거나 물이 나오고 상처가 난 것','색이 변하고 시든 것','껍질에 주름이 많이 생긴 것'],
+    cap:{g:'싱싱하고 색이 선명해요',b:'시들고 물러서 검은 점이 생겼어요'},
+    marks:['gap','eco','origin'],
+    safe:['채소는 흙과 이물질을 씻어 내고 흐르는 물로 씻어요.','씻어 놓은 채소는 실온에 2시간 넘게 두지 않아요.','채소는 날고기·생선과 칼과 도마를 구분해서 써요.'],
+    cmp:true},
+  tofu:{label:'두부',scene:'pack',step:3,
+    good:['포장된 두부는 소비기한(유통기한)이 지나지 않은 것','표시된 보관 온도(냉장)대로 보관되고 있는 것','포장 안 두부가 깨끗하고 포장이 터지거나 부풀지 않은 것','포장되지 않은 두부는 만든 지 얼마 안 된 것(4~10월에는 24시간 이내)'],
+    bad:['기한이 지났거나 날짜가 보이지 않는 것','냉장이 필요한데 실온에 놓여 있는 것','포장이 터졌거나 부풀어 오른 것'],
+    cap:{g:'깨끗하고 날짜 표시가 잘 보여요',b:'부풀고 곰팡이가 피었거나 기한이 지났어요'},
+    marks:['expiry','haccp','label'],
+    safe:['두부는 단백질과 수분이 많아 쉽게 상해요. 사 오면 바로 냉장 보관해요.','포장되지 않은 두부의 권장 기간은 4~10월에는 24시간, 11~3월에는 48시간 정도예요.']},
+  pack:{label:'가공식품·포장식품',scene:'pack',step:3,
+    good:['소비기한(유통기한)이 넉넉하게 남은 것','표시된 보관 방법대로 진열된 것(냉장 식품은 냉장 칸에)','포장이 깨끗하고 찢어지거나 부풀지 않은 것','원재료명, 내용량, 영양성분 같은 표시사항이 또렷이 적힌 것','HACCP 같은 안전 관리 마크가 있는 것'],
+    bad:['기한이 지났거나 날짜를 알아볼 수 없는 것','포장이 부풀거나 찢어졌거나 새는 것','냉장·냉동이 필요한데 실온에 놓인 것','표시사항이 없거나 지워진 것'],
+    cap:{g:'깨끗하고 날짜 표시가 잘 보여요',b:'부풀고 곰팡이가 피었거나 기한이 지났어요'},
+    marks:['expiry','haccp','label'],
+    safe:['소비기한이 짧은 식품은 한꺼번에 많이 사지 말고 필요한 만큼 사서 기한 안에 먹어요.','표시된 보관 방법을 지켜요. 냉장은 0~10℃, 냉동은 -18℃ 이하, 실온은 1~35℃예요.','날짜가 지난 식품은 먹지 않는 것이 안전해요.']}
+};
+
+/* ---------- 식재료 목록 ---------- */
+const ITEMS = [];
+const add=(c,names,extra)=>names.split(' ').forEach(n=>ITEMS.push(Object.assign({n,c},(extra&&extra[n])||{})));
+add('fish','생선 고등어 갈치 조기 삼치 꽁치 광어 연어 명태 우럭 참돔 넙치 동태',{
+  광어:{a:['넙치']},넙치:{a:['광어']},동태:{a:['명태']},명태:{a:['동태','북어']},조기:{a:['참조기']}});
+add('shell','조개 가리비 바지락 홍합 굴 꼬막 키조개 백합 대합',{
+  가리비:{a:['관자','홍가리비','참가리비'],addBad:['관자만 파는 냉동 가리비는 포장 안에 얼음이 많이 낀 것은 피해요.']},
+  굴:{a:['석화']},바지락:{a:['조개']}});
+add('gastro','전복 소라 고둥 골뱅이');
+add('crab','새우 대하 꽃게 게 랍스터',{새우:{a:['대하']},대하:{a:['새우']},게:{a:['꽃게']}});
+add('squid','오징어 낙지 문어 주꾸미 한치');
+add('meat','고기 소고기 돼지고기 닭고기 삼겹살 한우 다진고기 목살 닭 쇠고기',{
+  소고기:{a:['쇠고기','한우'],t:{g:'#cf4b45',b:'#7c3a3b',fb:'#d9d3c0'},
+    good:['살코기가 밝고 붉은 빛(선홍색)을 띠고 윤기가 나는 것','지방이 우유빛(유백색)이고 윤기가 나는 것','냉장·냉동 보관 상태가 좋은 것','포장지의 등급과 이력번호, 날짜를 확인한 것'],
+    bad:['포장 안에 육즙이 많이 고여 있는 것','색이 탁하거나 어둡게 변한 것','지방이 누렇게 변한 것'],
+    cap:{g:'밝은 붉은색이고 지방이 유백색이에요',b:'색이 어둡고 육즙이 고였어요'}},
+  쇠고기:{a:['소고기'],t:{g:'#cf4b45',b:'#7c3a3b',fb:'#d9d3c0'}},
+  한우:{a:['소고기'],t:{g:'#cf4b45',b:'#7c3a3b',fb:'#d9d3c0'}},
+  돼지고기:{t:{g:'#ee9d97',b:'#d6bcb8',fb:'#e4c65a'},
+    good:['엷은 선홍색이나 밝은 미홍색(연한 붉은 분홍)을 띠는 것','탄력이 있고 윤기가 나며, 고기 주변에 육즙(드립)이 적은 것','지방이 희고 단단한 것(변색된 부위가 없는 것)','근육의 결이 가늘고 촘촘한 것'],
+    bad:['색이 창백하거나 암적색(어두운 붉은색)인 것','육즙이 많이 흘러나온 것','지방이 노랗고 지나치게 무른 것'],
+    cap:{g:'연한 선홍색이고 지방이 희고 단단해요',b:'색이 창백하고 육즙이 흘렀어요'},
+    addGood:[]},
+  삼겹살:{a:['돼지고기'],t:{g:'#ee9d97',b:'#d6bcb8',fb:'#e4c65a'},c:'meat',pig:true},
+  목살:{a:['돼지고기'],t:{g:'#ee9d97',b:'#d6bcb8',fb:'#e4c65a'},pig:true},
+  닭고기:{a:['닭'],t:{g:'#f3c2b2',b:'#c7b89a',fb:'#e4c65a'},
+    good:['냉장 상태의 닭을 고르고, 특히 목과 발목 단면이 붉은빛이 도는 것','포장지의 품질 등급(1+, 1, 2)과 등급 판정 일자를 확인한 것','포장 안에 육즙이 많이 고이지 않은 것'],
+    bad:['목과 발목 단면이 어둡게 변한 것','포장 안에 육즙이 많이 고인 것','판정 일자가 오래되었거나 표시가 없는 것'],
+    cap:{g:'단면이 붉은빛이고 포장이 깨끗해요',b:'색이 변하고 육즙이 많이 고였어요'}},
+  닭:{a:['닭고기'],t:{g:'#f3c2b2',b:'#c7b89a',fb:'#e4c65a'}},
+  다진고기:{a:['다진 고기','분쇄육'],addGood:['다진 고기는 갈아 놓은 날짜와 보관 온도를 꼭 확인해요.'],addBad:['색이 얼룩지고 포장 안에 물이 많이 고인 것']}
+});
+add('egg','달걀 계란',{달걀:{a:['계란']},계란:{a:['달걀']}});
+add('fruit','사과 배 감 귤 수박 참외 복숭아 포도 딸기 바나나 토마토 과일 오렌지 키위 자두',{
+  사과:{good:['과일 전체가 고르게 색이 든 것','들었을 때 묵직하고 만졌을 때 단단한 것','꼭지가 빠지거나 마르지 않고, 푸른빛이 돌며 물기가 있는 것','향이 강하지 않고 은은한 것'],
+    bad:['꼭지가 시들고 잘 부서지는 것(딴 지 오래된 과일이에요)','색이 고르지 않고 상처가 있는 것','물렁물렁한 것'],
+    cap:{g:'고르게 색이 들고 꼭지가 싱싱해요',b:'상처가 나고 꼭지가 시들었어요'},
+    addSafe:['사과는 다른 과일과 따로 보관해요. 사과에서 나오는 에틸렌이 배, 감 등을 빨리 무르게 해요.']},
+  배:{good:['전체적으로 맑고 투명한 느낌이 나는 것','꼭지 반대편에 미세한 검은 균열이 없는 것','품종에 따라 연한 녹색이 남아 있어도 잘 익어 노란빛이 도는 것','상처나 흠집이 없고 매끈한 것'],
+    bad:['꼭지 반대편에 검은 균열이 생긴 것','상처, 멍이 있는 것'],cap:{g:'맑고 매끈하고 균열이 없어요',b:'검은 균열과 상처가 있어요'}},
+  감:{good:['얼룩이 없고 둥근 사각형 모양이 잘 잡힌 것','상처나 흠집이 없고 매끈한 것'],bad:['꼭지와 그 반대편 부위가 움푹 들어간 것','얼룩이 많은 것']},
+  귤:{good:['껍질이 얇고 만졌을 때 단단하고 무거운 것(과즙이 많아요)','표면에 적당한 광택이 있는 것'],bad:['껍질이 들떠 있는 것(수분이 적어요)','표면에 광택이 없고 쭈글쭈글한 것']},
+  수박:{good:['검은 줄무늬가 선명한 것','배꼽(꽃이 떨어진 자리)이 작은 것'],bad:['줄무늬가 흐린 것','배꼽이 큰 것']},
+  참외:{good:['노란색이 진한 것','줄무늬가 깊게 파여 선명한 것','배꼽이 작은 것'],bad:['색이 연하고 줄무늬가 흐린 것','배꼽이 큰 것']},
+  복숭아:{good:['모양의 좌우가 대칭인 것','향이 강한 것'],bad:['모양이 한쪽으로 일그러진 것','상처나 멍이 있는 것'],addSafe:['복숭아는 실온에 두었다가 먹기 1시간 전에 냉장고에 넣어요.']},
+  포도:{good:['표면에 하얀 가루가 있는 것(포도에서 나온 당분이라 맛있을 확률이 높아요)','송이가 단단하고 알이 잘 붙어 있는 것'],bad:['알이 많이 떨어지거나 무른 것','상처 나고 곰팡이가 보이는 것']},
+  과일:{a:['과일 전체']}
+});
+add('veg','감자 양파 애호박 오이 당근 배추 상추 시금치 파 대파 마늘 고구마 무 고추 브로콜리 호박 버섯 채소 콩나물 깻잎 양배추',{
+  감자:{good:['단단하며 무거운 것','표면이 매끈하고 상처가 없는 것'],bad:['무르거나 상처가 난 것','쭈글쭈글하고 가벼운 것'],addSafe:['감자는 사과와 함께 보관하면 싹이 트는 시기를 늦출 수 있어요.']},
+  양파:{good:['껍질이 말라 있고 단단한 것'],bad:['가운데를 눌렀을 때 물렁거리는 것(속이 썩었을 수 있어요)','검은 점이 생기고 물기가 있는 것']},
+  애호박:{scene:'veg',good:['크기에 비해 묵직한 것','표면이 고른 것'],bad:['표면이 울퉁불퉁하고 무른 것','가볍고 시든 것']},
+  오이:{good:['굵기가 균일한 것','가시가 따가울 정도로 돋아 있는 것(신선해요)'],bad:['껍질에 주름이 있는 것(오래된 오이예요)','굵기가 들쭉날쭉하고 무른 것']},
+  채소:{a:['야채']}
+});
+add('tofu','두부 순두부 연두부',{});
+add('pack','우유 햄 소시지 어묵 라면 과자 빵 김치 만두 통조림 요구르트 치즈 냉동식품 가공식품 주스 음료수 케이크 떡',{
+  우유:{note:'우유류는 냉장 보관 제품에 소비기한 표시가 2031년 1월 1일부터 적용돼요. 그전에는 유통기한이 적혀 있을 수 있어요. 우유와 비슷한 가공유, 강화우유는 소비기한이 이미 적용돼요.'},
+  햄:{addSafe:['햄과 소시지는 가운데 온도 75℃에서 1분 이상 익혀 먹어요.'],a:['소시지','베이컨']},
+  소시지:{a:['햄']},어묵:{a:['오뎅','fish cake']},
+  가공식품:{a:['포장식품']}
+});
+
+MARK.riceLabel={seal:'양곡\n표시',c:'#9a6a1f',name:'양곡 표시(쌀 포장지 읽기)',
+  desc:'쌀, 잡곡, 콩을 팔 때는 품목, 중량, 원산지, 품종, 생산연도, 도정일자, 등급 같은 정보를 포장에 적어야 해요. 쌀 등급은 특·상·보통으로 표시해요.',
+  look:'포장지의 <b>품종, 생산연도, 도정일자, 등급</b>'};
+CAT.grain={label:'쌀·곡물',scene:'pack',step:1,
+  good:['포장지에 품종, 등급, 생산연도, 도정일자가 또렷이 적힌 것','도정일자가 최근인 것','여러 품종이 섞인 것보다 품종이 하나로 적힌(단일 품종) 것','원산지가 적혀 있는 것'],
+  bad:['품종, 생산연도, 도정일자가 없거나 알아볼 수 없는 것','도정일자가 오래된 것','포장이 찢어졌거나 습기가 찬 것','알갱이에 벌레나 곰팡이가 보이는 것'],
+  cap:{g:'품종과 도정일자가 또렷이 적혀 있어요',b:'표시가 없고 포장이 젖어 곰팡이가 폈어요'},
+  marks:['riceLabel','origin'],
+  safe:['쌀과 곡물은 습기가 적고 서늘한 곳에 밀봉해서 보관해요.','‘햅쌀’이라는 글자만 보지 말고 생산연도와 도정일자를 함께 읽어요.']};
+CAT.sea={label:'김·미역(해조류)',scene:'pack',step:3,
+  good:['원산지와 소비기한이 또렷이 적힌 것','HACCP 같은 안전 관리 마크가 있는 것','포장이 찢어지지 않고 눅눅하지 않은 것','김은 구멍이 적고 두께와 색이 고른 것'],
+  bad:['기한이 지났거나 날짜를 알아볼 수 없는 것','포장이 찢어졌거나 습기가 차 눅눅한 것','김의 색이 얼룩덜룩하고 구멍이 많은 것'],
+  cap:{g:'색이 고르고 포장이 깨끗해요',b:'눅눅하고 곰팡이가 폈어요'},
+  marks:['haccp','origin','expiry'],
+  safe:['김과 미역은 습기에 약해요. 먹고 남은 것은 밀봉해서 서늘하고 마른 곳에 둬요.','소비기한이 지난 식품은 먹지 않아요.']};
+add('fish','가자미 대구 장어 방어 전어 멸치 병어 숭어 도미',{도미:{a:['참돔']}});
+add('meat','갈비 안심 등심 닭가슴살 오리고기',{갈비:{a:['소갈비','돼지갈비'],addGood:['소고기는 선홍색, 돼지고기는 연한 분홍빛이에요. 뼈 주변의 살이 색이 고운지 살펴봐요.']},
+  닭가슴살:{a:['닭고기','닭 가슴살']},오리고기:{a:['오리']}});
+add('fruit','레몬 블루베리 체리 멜론 파인애플 자몽 한라봉 석류 밤 아보카도 망고',{
+  멜론:{good:['꼭지가 마르지 않고 향과 단내가 나는 것','둥근 모양에 가깝고 그물 무늬가 촘촘한 것','겉에 흠집이 없는 것'],bad:['꼭지가 마르고 시든 것','상처나 무른 곳, 곰팡이가 있는 것','향이 거의 없거나 이상한 냄새가 나는 것'],cap:{g:'꼭지가 싱싱하고 그물 무늬가 촘촘해요',b:'꼭지가 마르고 무른 곳이 있어요'}},
+  블루베리:{good:['껍질이 터지지 않고 물러진 곳이 없는 것','표면의 하얀 가루는 곰팡이가 아니라 자연스러운 막일 수 있어요(건조하고 고르게 퍼져 있어요)'],bad:['물러지고 쭈글쭈글한 것','솜털처럼 퍼진 곰팡이가 있는 것'],cap:{g:'탱탱하고 터진 곳이 없어요',b:'물러지고 곰팡이가 폈어요'},addSafe:['블루베리는 먹기 직전에 씻어요. 물기가 있으면 쉽게 상해요.']},
+  체리:{good:['과실이 크고 단단하며 적갈색인 것','꼭지가 마르지 않고 싱싱한 녹색인 것'],bad:['꼭지가 갈색으로 마르고 시든 것','무르거나 터진 것'],cap:{g:'단단하고 꼭지가 푸르러요',b:'꼭지가 마르고 물렀어요'}},
+  자몽:{a:['포멜로']},한라봉:{a:['천혜향','레드향','귤']},밤:{a:['군밤','알밤']},망고:{a:['애플망고']},아보카도:{a:['아보카','abocado']}});
+add('veg','피망 파프리카 가지 부추 미나리 쪽파 청경채 열무 생강 연근 우엉 도라지 숙주 셀러리 단호박 옥수수 콜리플라워 아스파라거스 쑥갓',{
+  피망:{a:['단고추','초록피망'],good:['색이 선명하고, 너무 휘거나 변형되지 않은 것','약간 통통하면서 모양이 반듯한 것','꼭지가 마르지 않고 겉에 흠집이 없으며 윤기가 나는 것'],bad:['꼭지가 마르고 시든 것','겉에 흠집이 있거나 골 사이가 변색된 것','쭈글쭈글하고 무른 것'],cap:{g:'색이 선명하고 윤기가 나요',b:'꼭지가 마르고 쭈글쭈글해요'}},
+  파프리카:{a:['단고추','착색단고추','빨강파프리카','노랑파프리카'],good:['색이 선명하고, 너무 휘거나 변형되지 않은 것','약간 통통하면서 모양이 반듯한 것','꼭지가 마르지 않고 겉에 흠집이 없으며 윤기가 나는 것'],bad:['꼭지가 마르고 시든 것','겉에 흠집이 있거나 골 사이가 변색된 것','쭈글쭈글하고 무른 것'],cap:{g:'색이 선명하고 윤기가 나요',b:'꼭지가 마르고 쭈글쭈글해요'}},
+  연근:{good:['껍질이 깨끗하고 상처가 없는 것','모양이 일정한 원기둥 모양인 것','끝부분의 구멍이 작은 것'],bad:['구멍이 많이 나 있는 것(바람이 들어 식감이 떨어져요)','껍질에 상처가 많은 것','물러지거나 변색된 것'],cap:{g:'껍질이 깨끗하고 구멍이 작아요',b:'상처가 많고 구멍이 숭숭 뚫렸어요'}},
+  부추:{good:['잎끝이 마르거나 뒤틀리지 않고 생기가 있는 것','만졌을 때 부드러운 것(질기지 않아요)','선명한 녹색인 것'],bad:['잎이 중간에 잘리거나 꺾인 것','끝부분이 갈색으로 변한 것(오래된 거예요)','물러서 물이 나오는 것'],cap:{g:'선명한 녹색이고 잎이 싱싱해요',b:'끝이 갈색으로 마르고 꺾였어요'},addSafe:['부추는 물기가 닿으면 빨리 상해요. 씻지 말고 종이에 싸서 냉장 보관하고, 빨리 먹어요.']},
+  쪽파:{a:['실파']},열무:{a:['얼갈이','총각무']},숙주:{a:['숙주나물']},옥수수:{a:['콘','찰옥수수']},콜리플라워:{a:['컬리플라워','꽃양배추']},단호박:{a:['밤호박','늙은호박']},셀러리:{a:['샐러리']}});
+add('pack','식용유 간장 잼 시리얼 아이스크림 초콜릿 젤리 국수 맛살 두유 밀가루 설탕 소금',{
+  식용유:{a:['식용류','참기름','들기름','올리브유','기름']},간장:{a:['된장','고추장','쌈장','장류']},잼:{a:['딸기잼']},시리얼:{a:['콘플레이크']},
+  아이스크림:{a:['아이스']},초콜릿:{a:['초콜렛','초코']},젤리:{a:['사탕','캔디']},국수:{a:['파스타','스파게티','소면','면']},맛살:{a:['게맛살','크래미']},
+  밀가루:{a:['부침가루','튀김가루','박력분','강력분']},설탕:{a:['당']},두유:{a:['콩물']}});
+add('grain','쌀 현미 잡곡 콩',{쌀:{a:['백미','찹쌀','햅쌀','멥쌀','흑미'],note:'쌀은 품종, 생산연도, 도정일자, 등급 표시를 꼭 읽어요. 도정일자가 최근일수록 좋다고 알려져 있어요.'},
+  현미:{a:['쌀']},잡곡:{a:['보리','귀리','수수','기장','율무','오곡'],},콩:{a:['검은콩','서리태','완두콩','강낭콩','대두','땅콩']}});
+add('sea','김 미역 다시마 파래',{김:{a:['조미김','구운김','김밥김','돌김'],note:'김은 겨울(11월~3월)이 제철이에요.'},미역:{a:['실미역','건미역','마른미역']},다시마:{a:['곤포']},파래:{a:['매생이']}});
+// 기존 항목 별칭 보강
+const addA=(n,l)=>{const it=ITEMS.find(i=>i.n===n);if(it)it.a=(it.a||[]).concat(l);};
+addA('감',['단감','홍시','곶감']);addA('참돔',['도미']);addA('고추',['청양고추','풋고추','꽈리고추','청고추','홍고추']);addA('토마토',['방울토마토','대추토마토']);
+addA('버섯',['표고버섯','새송이','팽이버섯','느타리','양송이']);addA('배추',['얼갈이배추']);addA('통조림',['참치','참치캔','캔','꽁치캔']);addA('파',['쪽파']);addA('무',['총각무','알타리']);addA('우유',['딸기우유','초코우유']);
+
+const INH={쇠고기:'소고기',한우:'소고기',삼겹살:'돼지고기',목살:'돼지고기',닭:'닭고기',안심:'소고기',등심:'소고기',닭가슴살:'닭고기'};
+Object.entries(INH).forEach(([k,p])=>{const a=ITEMS.find(i=>i.n===k),b=ITEMS.find(i=>i.n===p);['good','bad','cap','t'].forEach(f=>{if(b[f])a[f]=b[f];});});
+const NOTE_FOR = {
+  파프리카:'파프리카는 피망보다 과피가 두껍고 둥글어요. 피망은 길쭉해요. 둘 다 고르는 방법은 같아요.',
+  피망:'피망은 파프리카보다 길쭉하고 과피가 얇아요. 둘 다 고르는 방법은 같아요.',
+  쌀:'쌀은 품종, 생산연도, 도정일자, 등급 표시를 꼭 읽어요. 도정일자가 최근일수록 좋고, 품종이 하나로 적힌 단일 품종이 밥맛이 고르대요.',
+  김:'김은 겨울(11월~3월)이 제철이에요.',
+  가리비:'가리비는 껍데기째 파는 것과 관자만 파는 냉동품이 있어요. 모양이 달라 보여도 고르는 원칙은 같아요.',
+  굴:'굴은 껍데기째인지, 알맹이만 있는지에 따라 달라요. 여기서는 껍데기째 파는 굴 기준이에요. 날로 먹기보다 익혀 먹으면 더 안전해요.',
+  돼지고기:'돼지고기는 가게에서 등급 표시가 의무가 아니라서, 색과 지방, 육즙을 직접 살펴보는 게 중요해요.',
+  두부:'포장되지 않은 두부는 4~10월에는 24시간, 11~3월에는 48시간 정도까지가 권장 기간이에요.'
+};
+
+/* ---------- 검색 ---------- */
+const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const cho=s=>[...s].map(ch=>{const c=ch.charCodeAt(0)-0xAC00;return c>=0&&c<11172?CHO[Math.floor(c/588)]:ch}).join('');
+const norm=s=>s.replace(/\s+/g,'').toLowerCase();
+const isJamo=s=>/^[ㄱ-ㅎ]+$/.test(s);
+function score(it,q){
+  const nm=norm(it.n), al=(it.a||[]).map(norm);
+  if(nm===q) return 100;
+  if(al.includes(q)) return 90;
+  if(nm.startsWith(q)) return 80;
+  if(al.some(a=>a.startsWith(q))) return 70;
+  if(nm.includes(q)) return 60;
+  if(al.some(a=>a.includes(q))) return 50;
+  if(q.length>=2 && q.includes(nm)) return 45;
+  if(isJamo(q) && cho(nm).startsWith(q)) return 40;
+  return 0;
+}
+function search(raw){
+  const q=norm(raw); if(!q) return [];
+  return ITEMS.map(it=>({it,s:score(it,q)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s||a.it.n.length-b.it.n.length).map(x=>x.it);
+}
+const CAT_KEYWORDS=[['수산','fish'],['생선','fish'],['회','fish'],['물고기','fish'],['어패류','shell'],['패류','shell'],['조개류','shell'],['갑각류','crab'],['육류','meat'],['정육','meat'],['과일','fruit'],['야채','veg'],['곡물','grain'],['해조류','sea'],['잡곡','grain'],['과채','veg']];
+
+/* ---------- 화면 ---------- */
+const $=s=>document.querySelector(s);
+const IC={
+  ok:`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  no:`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M8 8l8 8M16 8l-8 8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+  leaf:`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C4 9 10 4 20 4c0 10 -5 16 -16 16Z" fill="currentColor"/><path d="M5 19C9 14 12 11 16 8" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/></svg>`,
+  bulb:`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-4 12.7V18h8v-3.3A7 7 0 0 0 12 2Z" fill="#f2b705"/><rect x="9" y="19" width="6" height="3" rx="1.5" fill="#f2b705"/></svg>`
+};
+const badgeSvg=k=>`<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" fill="currentColor"/>${k==='g'?'<path d="M9.5 17.5l5 5L24.5 12" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>':'<path d="M11 11l12 12M23 11L11 23" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>'}</svg>`;
+
+function lookup(it){
+  const base=CAT[it.c];
+  return {name:it.n,cat:it.c,base,
+    good:(it.good||base.good).concat(it.addGood||[]),
+    bad:(it.bad||base.bad).concat(it.addBad||[]),
+    safe:base.safe.concat(it.addSafe||[]),
+    cap:it.cap||base.cap,
+    note:it.note||NOTE_FOR[it.n]||''};
+}
+function art(v,kind){
+  const f=ART[v.name]||ART['~'+v.cat];
+  return f(kind==='b');
+}
+function markCard(id){
+  const m=MARK[id];
+  return `<div class="mark"><div class="seal" style="background:${m.c}">${m.seal}</div>
+  <div><h4>${m.name}</h4><p>${m.desc}</p><div class="look">어디를 볼까요? ${m.look}</div></div></div>`;
+}
+function eggDecoder(){
+  return `<section class="block"><h3>달걀 껍데기 번호 읽어 보기</h3><p class="sub">달걀 껍데기에 찍힌 10자리를 입력해 보세요. 예시는 0823M3FDS2예요.</p>
+  <div class="decoder"><label for="egg">껍데기 번호</label>
+  <input id="egg" value="0823M3FDS2" maxlength="12" inputmode="text" autocapitalize="characters" spellcheck="false"><div id="eggout"></div></div></section>`;
+}
+function eggParse(){
+  const s=$('#egg').value.replace(/\s+/g,'').toUpperCase(), out=$('#eggout');
+  if(!/^\d{4}[A-Z0-9]{5}[1-4]$/.test(s)){ out.innerHTML=`<div class="err">숫자 4자리, 영문·숫자 5자리, 숫자 1자리(1~4) 순서로 모두 10자리를 입력해 주세요.</div>`; return; }
+  const mm=+s.slice(0,2), dd=+s.slice(2,4);
+  if(mm<1||mm>12||dd<1||dd>31){ out.innerHTML=`<div class="err">앞 4자리는 월과 일이에요. 날짜를 다시 확인해 주세요.</div>`; return; }
+  const env={1:'방사(풀어서 키움)',2:'평사(축사 안에서 자유롭게 다님)',3:'개선된 케이지',4:'기존 케이지'}[s[9]];
+  out.innerHTML=`<div class="parts"><div class="part"><b>앞 4자리 · 산란일자</b><span>${s.slice(0,4)}</span><br>${mm}월 ${dd}일에 낳았어요</div>
+  <div class="part"><b>가운데 5자리 · 생산자</b><span>${s.slice(4,9)}</span><br>생산자 고유번호예요</div>
+  <div class="part"><b>마지막 1자리 · 사육환경</b><span>${s[9]}</span><br>${env}</div></div>
+  <p class="sub" style="margin:12px 0 0">사육환경 번호는 키운 방식을 알려 줄 뿐, 달걀의 품질이나 영양을 정하는 기준은 아니에요. 품질은 등급과 산란일자로 살펴봐요.</p>`;
+}
+const list=(items,kind)=>`<ul class="tips">`+items.map(t=>`<li class="tip"><span class="ic">${kind==='g'?IC.ok:IC.no}</span><span>${t}</span></li>`).join('')+`</ul>`;
+function render(v){
+  const base=v.base;
+  $('#result').innerHTML=`
+  <div class="titlebar"><div class="tt"><h2>${v.name}</h2><span class="pill">${base.label}</span></div>
+    <div class="say">${MASCOT(60)}<p class="bubble">${v.name}${/한눈에/.test(v.name)?'':' 고르는 법,'}<br>같이 알아볼까요?</p></div></div>
+  ${v.note?`<p class="note">${IC.bulb}<span>${v.note}</span></p>`:''}
+  <div class="cols">
+    <div class="col good"><div class="colhead">${badgeSvg('g')}<h3>이렇게 골라요</h3></div>
+      <div class="inner"><figure role="img" aria-label="${v.name} 좋은 예 그림">${art(v,'g')}<figcaption>${v.cap.g}</figcaption></figure>${list(v.good,'g')}</div></div>
+    <div class="col bad"><div class="colhead">${badgeSvg('b')}<h3>이런 건 피해요</h3></div>
+      <div class="inner"><figure role="img" aria-label="${v.name} 피해야 할 예 그림">${art(v,'b')}<figcaption>${v.cap.b}</figcaption></figure>${list(v.bad,'b')}</div></div>
+  </div>
+  <section class="block"><h3>꼭 확인해야 할 마크와 표시</h3><p class="sub">포장지나 가격표에서 아래 표시를 찾아보세요. 실제 마크의 모양은 포장지에서 확인해요.</p>
+    <div class="marks">${base.marks.map(markCard).join('')}</div>
+    ${base.cmp?`<p class="compare">GAP는 안전하게 관리했는지에 초점이 있고, 친환경 인증은 환경을 지키며 키웠는지에 초점이 있어요. 비슷해 보여도 서로 달라요.</p>`:''}
+  </section>
+  ${v.cat==='egg'?eggDecoder():''}
+  ${base.extra?`<section class="block"><h3>깨뜨려 보면 알 수 있어요</h3><p class="sub" style="max-width:70ch">${base.extra}</p></section>`:''}
+  <section class="block"><h3>사 온 뒤에는 이렇게 해요</h3><ul class="safe">${v.safe.map(s=>`<li><span class="ic">${IC.leaf}</span><span>${s}</span></li>`).join('')}</ul></section>`;
+  if(v.cat==='egg'){ $('#egg').addEventListener('input',eggParse); eggParse(); }
+}
+function leaveHome(){ $('#wrap').classList.remove('home'); $('#homeBtn').hidden=false; }
+function goHome(){ $('#wrap').classList.add('home'); $('#homeBtn').hidden=true; $('#result').innerHTML=''; qEl.value=''; hideSug(); window.scrollTo({top:0}); }
+function open(it){
+  leaveHome(); const v=lookup(it); qEl.value=it.n; hideSug(); render(v);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function openCat(c){
+  leaveHome();
+  const base=CAT[c];
+  render({name:base.label+' 한눈에 보기',cat:c,base,good:base.good,bad:base.bad,safe:base.safe,cap:base.cap,note:''});
+  const items=ITEMS.filter(i=>i.c===c).map(i=>`<button class="chip" type="button" data-item="${i.n}">${i.n}</button>`).join('');
+  $('#result').insertAdjacentHTML('afterbegin',`<div class="found" style="justify-content:flex-start;margin:0 0 14px"><span class="chiplabel">이 분류의 식재료</span>${items}</div>`);
+  document.querySelectorAll('#result [data-item]').forEach(b=>b.addEventListener('click',()=>open(ITEMS.find(i=>i.n===b.dataset.item))));
+}
+function showList(raw,hits){
+  $('#result').innerHTML=`<div class="empty">${MASCOT(70)}<div><strong>“${raw}”</strong>와(과) 비슷한 식재료를 찾았어요. 하나를 골라 보세요.</div><div class="found">${hits.slice(0,12).map(i=>`<button class="chip" type="button" data-item="${i.n}">${i.n}</button>`).join('')}</div></div>`;
+  document.querySelectorAll('#result [data-item]').forEach(b=>b.addEventListener('click',()=>open(ITEMS.find(i=>i.n===b.dataset.item))));
+}
+function notFound(raw){
+  const kw=CAT_KEYWORDS.find(([k])=>norm(raw).includes(k));
+  if(kw){ openCat(kw[1]); return; }
+  $('#result').innerHTML=`<div class="empty">${MASCOT(70)}<div><strong>“${raw}”</strong>은(는) 아직 찾지 못했어요.<br>이름을 다시 확인해 보세요. 처음 보는 식재료라도 <b>색과 윤기, 상처, 냄새, 표시사항</b>을 살펴보는 방법은 같아요.</div></div>`;
+}
+function go(raw){
+  raw=raw.trim(); if(!raw) return;
+  leaveHome();
+  const hits=search(raw), q=norm(raw);
+  if(!hits.length){ notFound(raw); hideSug(); return; }
+  const top=hits[0];
+  if(norm(top.n)===q || (top.a||[]).map(norm).includes(q) || hits.length===1 || score(top,q)>=80 && (hits.length<2 || score(hits[1],q)<score(top,q))) open(top);
+  else showList(raw,hits);
+  hideSug();
+}
+
+/* 자동완성 */
+const sug=$('#sug'), qEl=$('#q'); let active=-1, shown=[];
+function hideSug(){ sug.hidden=true; qEl.setAttribute('aria-expanded','false'); active=-1; }
+function showSug(){
+  const raw=qEl.value; shown=search(raw).slice(0,8);
+  if(!raw.trim()||!shown.length){ hideSug(); return; }
+  sug.innerHTML=shown.map((it,i)=>`<li role="option" id="o${i}" data-i="${i}" aria-selected="false"><span>${it.n}</span><small>${CAT[it.c].label}</small></li>`).join('');
+  sug.hidden=false; qEl.setAttribute('aria-expanded','true'); active=-1;
+}
+qEl.addEventListener('input',showSug);
+qEl.addEventListener('keydown',e=>{
+  if(sug.hidden) return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault(); active=(active+(e.key==='ArrowDown'?1:-1)+shown.length)%shown.length;
+    [...sug.children].forEach((li,i)=>li.setAttribute('aria-selected',i===active?'true':'false'));
+  } else if(e.key==='Enter' && active>=0){ e.preventDefault(); open(shown[active]); }
+  else if(e.key==='Escape'){ hideSug(); }
+});
+sug.addEventListener('mousedown',e=>{ const li=e.target.closest('li'); if(li){ e.preventDefault(); open(shown[+li.dataset.i]); } });
+document.addEventListener('click',e=>{ if(!e.target.closest('.search')) hideSug(); });
+$('#form').addEventListener('submit',e=>{ e.preventDefault(); go(qEl.value); });
+$('#homeBtn').addEventListener('click',goHome);
+
+/* 자주 찾는 식재료 */
+const QUICK=['가리비','고등어','바지락','새우','소고기','돼지고기','달걀','사과','양파','두부'];
+$('#quick').innerHTML='<span class="chiplabel">자주 찾는 식재료</span>'+QUICK.map(n=>`<button class="chip" type="button" data-n="${n}">${n}</button>`).join('');
+$('#quick').addEventListener('click',e=>{ const b=e.target.closest('[data-n]'); if(b) open(ITEMS.find(i=>i.n===b.dataset.n)); });
+$('#mascotHero').innerHTML=MASCOT(120);
+</script>
+</body>
+</html>
